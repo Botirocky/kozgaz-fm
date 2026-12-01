@@ -94,6 +94,7 @@ POST /api/v1/zenekeres    {"szoveg": "Artist – title or YouTube link", "nev": 
 - **Debian / Ubuntu:** `sudo apt install ./kozgaz-fm_<version>_amd64.deb` with the file from the Releases page (uninstall: `sudo apt remove kozgaz-fm`; settings in the user folder are kept).
 - **Linux (other distros):** `tar xzf KozgazFM-<version>-linux-x86_64.tar.gz && ./KozgazFM-*/telepites.sh`
 - **Raspberry Pi:** write `KozgazFM-OS-<version>-arm64.img.xz` to an SD card with Raspberry Pi Imager.
+- **Server in one step (Debian / Ubuntu / Raspberry Pi OS):** `curl -fsSL https://raw.githubusercontent.com/Botirocky/kozgaz-fm/main/szerver-telepito.sh | sudo bash`. It installs the latest `kozgaz-fm-szerver` package (checksum verified), PipeWire audio, opens the web port in ufw/firewalld, starts the web Közgáz FM, checks that it answers and prints the address and first password. A `zenekeres-kulcs.txt` next to the script (or `--zenekeres <file>`) also turns on song requests. Options: `--help`.
 
 Installed copies get new versions by themselves through the updater (outside school hours).
 
