@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QListView,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -28,6 +29,47 @@ def cimke(szoveg: str = "", szerep: str = "", sortores: bool = False) -> QLabel:
         c.setProperty("szerep", szerep)
     c.setWordWrap(sortores)
     return c
+
+
+def perc_mp(ms: int) -> str:
+    mp = max(0, ms // 1000)
+    return f"{mp // 60}:{mp % 60:02d}"
+
+
+class SzamHaladas(QWidget):
+    def __init__(self, zene, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.zene = zene
+        self.sav = QProgressBar()
+        self.sav.setTextVisible(False)
+        self.sav.setRange(0, 1000)
+        self.sav.setFixedHeight(4)
+        self.eltelt = cimke("", "halvany")
+        self.hossz = cimke("", "halvany")
+        for c in (self.eltelt, self.hossz):
+            c.setMinimumWidth(40)
+        self.hossz.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        doboz = QHBoxLayout(self)
+        doboz.setContentsMargins(0, 0, 0, 0)
+        doboz.setSpacing(10)
+        doboz.addWidget(self.eltelt)
+        doboz.addWidget(self.sav, 1)
+        doboz.addWidget(self.hossz)
+        self._ido = QTimer(self)
+        self._ido.timeout.connect(self.frissit)
+        self._ido.start(500)
+        self.frissit()
+
+    def frissit(self) -> None:
+        h = self.zene.haladas()
+        self.setVisible(h is not None)
+        if h is None:
+            return
+        poz, hossz, _fut = h
+        self.sav.setValue(int(poz * 1000 / hossz))
+        self.eltelt.setText(perc_mp(poz))
+        self.hossz.setText(perc_mp(hossz))
+        self.setToolTip(f"Még {perc_mp(hossz - poz)} van hátra a számból")
 
 
 def gomb(szoveg: str, ikon_nev: str = "", szerep: str = "", tipp: str = "", szin: str | None = None) -> QPushButton:

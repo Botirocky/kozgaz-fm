@@ -226,6 +226,7 @@ class ZeneLejatszo(QObject):
     hiba = Signal(str)
     lista_valtozott = Signal()
     kiszurve = Signal(str)
+    lista_vege = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -257,6 +258,8 @@ class ZeneLejatszo(QObject):
         self.szamok: list[Szam] = []
         self._fuggo_kert: list[Szam] = []
         self.index = 0
+        self.kovetkezo_lista = False
+        self._vegere_ert = False
         self.keveres = True
         self.gyorsitotar = True
         self.hangero_ertek = 60
@@ -399,6 +402,8 @@ class ZeneLejatszo(QObject):
         if pozicio < atuszas.atuszas_kezdet_ms(hossz, vege_csend, atusztatas):
             return
         if self._kifuto.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            return
+        if self._lista_vegen():
             return
         kovetkezo = (self.index + 1) % len(self.szamok)
         szam = self.szamok[kovetkezo]
@@ -590,6 +595,7 @@ class ZeneLejatszo(QObject):
         self._fuggo_kert = [s for s in self.szamok if s.kert] + self._fuggo_kert
         self.szamok = []
         self.index = 0
+        self._vegere_ert = False
         self._generacio += 1
         self._spotify_kihagyas = 0
         self.lista_valtozott.emit()
@@ -676,9 +682,26 @@ class ZeneLejatszo(QObject):
             return
         self._jatszd(self.index)
 
+    def _lista_vegen(self) -> bool:
+        return self.kovetkezo_lista and not self.spotify_mod and self.index + 1 >= len(self.szamok)
+
+    def haladas(self) -> tuple[int, int, bool] | None:
+        if self.spotify_mod or not self.szamok:
+            return None
+        hossz = self.lejatszo.duration()
+        if hossz <= 0:
+            return None
+        fut = self._szol and self.lejatszo.playbackState() == QMediaPlayer.PlaybackState.PlayingState
+        return min(max(self.lejatszo.position(), 0), hossz), hossz, fut
+
     def _jatszd(self, index: int) -> None:
         if not self.szamok:
             return
+        if self.kovetkezo_lista and ((self._vegere_ert and index == self.index) or index >= len(self.szamok)):
+            self._vegere_ert = False
+            QTimer.singleShot(0, self.lista_vege.emit)
+            return
+        self._vegere_ert = False
         self._kifuto_leallit()
         self.index = index % len(self.szamok)
         szam = self.szamok[self.index]
@@ -887,7 +910,10 @@ class ZeneLejatszo(QObject):
             if kovetkezore and self.szamok:
                 self.lejatszo.stop()
                 self._vedelem.indit()
-                self.index = (self.index + 1) % len(self.szamok)
+                if self._lista_vegen():
+                    self._vegere_ert = True
+                else:
+                    self.index = (self.index + 1) % len(self.szamok)
             else:
                 self.lejatszo.pause()
 

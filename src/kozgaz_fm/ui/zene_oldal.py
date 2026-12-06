@@ -40,7 +40,7 @@ from kozgaz_fm import hatter, youtube
 from kozgaz_fm.beallitasok import ZeneForras
 from kozgaz_fm.hang import FORRAS_TIPUSOK, HANGFAJLOK
 from kozgaz_fm.spotify import ATIRANYITAS, SpotifyHiba, spotify_uri
-from kozgaz_fm.ui.elemek import Kartya, Oldal, cimke, gomb, ido_mezo, kapcsolo, sor
+from kozgaz_fm.ui.elemek import Kartya, Oldal, SzamHaladas, cimke, gomb, ido_mezo, kapcsolo, sor
 from kozgaz_fm.ui.moderalas_kartya import ModeralasKartya
 from kozgaz_fm.ui.musorblokk_kartya import MusorblokkKartya
 from kozgaz_fm.ui.szerver_zene_kartya import SzerverZeneKartya
@@ -99,8 +99,11 @@ class ZeneOldal(Oldal):
             g = gomb(felirat, "plusz", tipp=f"{FORRAS_TIPUSOK[tipus]} forrás hozzáadása")
             g.clicked.connect(lambda _=False, t=tipus: self._uj(t))
             uj_gombok.append(g)
-        kivalaszt = gomb("Ez szóljon", "pipa", "fo", "A kijelölt forrás lesz a szünetzene")
+        kivalaszt = gomb("Ez szóljon", "pipa", "fo", "A kijelölt forrás lesz a fő lejátszási lista")
         kivalaszt.clicked.connect(self._kivalaszt)
+        kovetkezo = gomb("Utána ez", "kovetkezo", tipp="A kijelölt forrás jön, ha a fő lista a végére ért "
+                                                      "(újra megnyomva törli)")
+        kovetkezo.clicked.connect(self._kovetkezo)
         szerkeszt = gomb("Szerkesztés")
         szerkeszt.clicked.connect(self._szerkeszt)
         fel = gomb("", "fel", tipp="Feljebb")
@@ -112,9 +115,10 @@ class ZeneOldal(Oldal):
         k.add(cimke("Új forrás:", "halvany"))
         k.add(sor(*uj_gombok, nyujt=True))
         k.add(self.forrasok)
-        k.add(sor(kivalaszt, szerkeszt, None, fel, le, torol))
-        k.add(cimke("A pipa nélküli forrás nem jelenik meg a vezérlőpulton. Dupla kattintás = kiválasztás.",
-                    "halvany", sortores=True))
+        k.add(sor(kivalaszt, kovetkezo, szerkeszt, None, fel, le, torol))
+        k.add(cimke("A pipa nélküli forrás nem jelenik meg a vezérlőpulton. Dupla kattintás = kiválasztás. "
+                    "Az „Utána ez” lista akkor indul, amikor a fő lista utolsó száma is lement, "
+                    "és onnantól az lesz a fő lista.", "halvany", sortores=True))
         return k
 
     def _lista_kartya(self) -> Kartya:
@@ -131,6 +135,7 @@ class ZeneOldal(Oldal):
         ujratolt = gomb("Újratöltés", "frissites", tipp="A forrás újraolvasása (pl. új fájlok a mappában)")
         ujratolt.clicked.connect(lambda: self.v.zene.betoltes())
         k.add(self.most_cimke)
+        k.add(SzamHaladas(self.v.zene))
         k.add(self.kert_cim)
         k.add(self.kert_lista)
         k.add(self.sor_cim)
@@ -261,10 +266,11 @@ class ZeneOldal(Oldal):
     def _forrasok_frissit(self, valasztott: int | None = None) -> None:
         b = self.v.b
         aktiv = self.v.szolo_forras()
+        utana = self.v.kovetkezo_forras()
         self.forrasok.blockSignals(True)
         self.forrasok.clear()
         for f in b.forrasok:
-            jelzes = "   (most ez szól)" if f is aktiv else ""
+            jelzes = "   (most ez szól)" if f is aktiv else "   (utána ez jön)" if f is utana else ""
             cim = f.cim if f.tipus != "fajlok" else f"{len(f.cim.splitlines())} fájl"
             cim = cim if len(cim) <= 60 else cim[:57] + "…"
             elem = QListWidgetItem(ikon(FORRAS_IKON[f.tipus], SZIN["elo_szin"] if f is aktiv else SZIN["szoveg"]),
@@ -345,6 +351,18 @@ class ZeneOldal(Oldal):
         self.v.forras_valtas(i)
         self._forrasok_frissit(i)
 
+    def _kovetkezo(self) -> None:
+        i = self._kijelolt()
+        if i < 0:
+            return
+        f = self.v.b.forrasok[i]
+        if f is self.v.szolo_forras():
+            QMessageBox.information(self, "Utána ez", "Ez a forrás szól most, válassz egy másikat.")
+            return
+        f.aktiv = True
+        self.v.kovetkezo_valasztas(-1 if f is self.v.kovetkezo_forras() else i)
+        self._forrasok_frissit(i)
+
     def _szerkeszt(self) -> None:
         i = self._kijelolt()
         if i < 0:
@@ -369,9 +387,11 @@ class ZeneOldal(Oldal):
         if i < 0 or not 0 <= j < len(f):
             return
         aktiv = self.v.aktiv_forras()
+        utana = self.v.kovetkezo_forras()
         f[i], f[j] = f[j], f[i]
         if aktiv is not None:
             self.v.b.aktiv_forras = f.index(aktiv)
+        self.v.b.kovetkezo_forras = f.index(utana) if utana is not None else -1
         self.v.mentes()
         self._forrasok_frissit(j)
 
@@ -383,8 +403,11 @@ class ZeneOldal(Oldal):
         if QMessageBox.question(self, "Törlés", f"Törlöd a(z) „{f[i].nev}” forrást?") != QMessageBox.StandardButton.Yes:
             return
         aktiv = self.v.aktiv_forras()
+        utana = self.v.kovetkezo_forras()
         f.pop(i)
         self.v.b.aktiv_forras = f.index(aktiv) if aktiv in f else 0
+        self.v.b.kovetkezo_forras = f.index(utana) if utana in f else -1
+        self.v.zene.kovetkezo_lista = self.v.kovetkezo_forras() is not None
         self.v.mentes()
         self._forrasok_frissit()
         self.musorblokk.frissit()

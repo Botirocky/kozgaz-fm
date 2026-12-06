@@ -1,8 +1,7 @@
 const MAX_SZOVEG = 150;
 const MAX_NEV = 30;
-const MAX_VARAKOZO = 40;
+const BEJOVO_MAX = 500;
 const NAPI_SZAVAZAT = 5;
-const IP_ORANKENT = 20;
 const GEP_ELAVULT_MP = 90;
 const GEP_IRAS_MP = 30;
 const ATADATLAN_LEJAR_MP = 7200;
@@ -10,7 +9,7 @@ const MEGORZES_NAP = 2;
 const IDOZONA = "Europe/Budapest";
 const YOUTUBE_GAZDAK = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
 const ERVENYES_ALLAPOTOK = ["kereses", "varakozik", "elfogadva", "szol", "elutasitva", "levett"];
-const GEP_ALAP = { aktiv: false, auto: true, cim: "Közgáz FM", napi: 3, max_perc: 7, tiltott_telefonok: [], utolso: 0, verzio: "" };
+const GEP_ALAP = { aktiv: false, auto: true, cim: "Közgáz FM", napi: 3, max_perc: 7, utolso: 0, verzio: "" };
 
 class KeresHiba extends Error {
   constructor(statusz, kod, uzenet) {
@@ -60,8 +59,6 @@ const vag = (s, n) => Array.from(String(s)).slice(0, n).join("");
 const hex = (puffer) => Array.from(new Uint8Array(puffer), (b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 
-const telefonKulcs = async (eszkoz) => (await sha256(eszkoz)).slice(0, 32);
-
 const veletlenAzon = () => {
   const b = new Uint8Array(9);
   crypto.getRandomValues(b);
@@ -98,10 +95,6 @@ async function gep(db) {
 
 const gepElerheto = (g) => most() - Number(g.utolso) <= GEP_ELAVULT_MP;
 
-const MAI_SZAM_SQL = "SELECT COUNT(*) AS n FROM keresek WHERE eszkoz = ? AND nap = ? AND NOT (allapot = 'elutasitva' AND ok <> '')";
-const IP_SQL = "SELECT COUNT(*) AS n FROM keresek WHERE ip = ? AND ido >= ?";
-const SOR_SQL = "SELECT COUNT(*) AS n FROM keresek WHERE allapot IN ('kereses', 'varakozik')";
-
 const szam = async (db, sql, ...p) => Number((await db.prepare(sql).bind(...p).first()).n);
 
 function nyilvanos(k) {
@@ -125,60 +118,94 @@ function nyilvanos(k) {
   };
 }
 
-async function diakAllapot(db, eszkoz) {
-  const g = await gep(db);
-  const elerheto = gepElerheto(g);
-  const napi = Math.max(1, Number(g.napi) | 0);
-  const nap = ma();
-  const [sajat, mai] = await Promise.all([
-    db.prepare("SELECT * FROM keresek WHERE eszkoz = ? AND nap = ? ORDER BY ido DESC LIMIT 30").bind(eszkoz, nap).all(),
-    szam(db, MAI_SZAM_SQL, eszkoz, nap),
-  ]);
+const lista = (v) => (Array.isArray(v) ? v : []);
+
+async function kozzetett(db) {
+  const ny = await ertek(db, "nyilvanos", null);
+  return ny && typeof ny === "object" && !Array.isArray(ny) ? ny : null;
+}
+
+async function fuggoSzavazatok(db, eszkoz) {
+  const { results } = await db.prepare("SELECT azon FROM szavazat_esemenyek WHERE eszkoz = ? ORDER BY id").bind(eszkoz).all();
+  const valtas = new Map();
+  for (const r of results) {
+    valtas.set(r.azon, !valtas.get(r.azon));
+  }
+  return valtas;
+}
+
+async function eszkozNezet(db, eszkoz, ny, g) {
+  const sajatAdat = (ny && ny.eszkozok && typeof ny.eszkozok === "object" && ny.eszkozok[eszkoz]) || {};
+  const napi = Math.max(1, Number(ny?.napi ?? g.napi) | 0);
+  const szavazatNapi = Math.max(0, Number(ny?.szavazat_napi ?? NAPI_SZAVAZAT) | 0);
+  const valtas = await fuggoSzavazatok(db, eszkoz);
+  const szavaztam = new Set(lista(sajatAdat.szavaztam).filter((a) => typeof a === "string"));
+  let szavazatMaradek = Number(sajatAdat.szavazat_maradek ?? szavazatNapi) | 0;
+  const elteres = new Map();
+  for (const [azon, valt] of valtas) {
+    if (!valt) {
+      continue;
+    }
+    if (szavaztam.delete(azon)) {
+      szavazatMaradek += 1;
+      elteres.set(azon, -1);
+    } else {
+      szavaztam.add(azon);
+      szavazatMaradek -= 1;
+      elteres.set(azon, 1);
+    }
+  }
+  const fuggo = await szam(db, "SELECT COUNT(*) AS n FROM keresek WHERE eszkoz = ? AND atadva = 0 AND allapot = 'kereses'", eszkoz);
   return {
-    aktiv: elerheto && Boolean(g.aktiv),
-    elerheto,
-    auto: Boolean(g.auto),
-    cim: String(g.cim),
     napi,
-    maradek: Math.max(0, napi - mai),
-    max_perc: Number(g.max_perc) | 0,
-    tiltva: (g.tiltott_telefonok || []).includes(await telefonKulcs(eszkoz)),
-    sajat: sajat.results.map(nyilvanos),
-    szavazat_maradek: Math.max(0, NAPI_SZAVAZAT - await szam(db, "SELECT COUNT(*) AS n FROM szavazatok WHERE eszkoz = ? AND nap = ?", eszkoz, nap)),
-    sor: elerheto ? (await db.prepare(`SELECT k.azon, k.cim, k.hely, k.eszkoz = ? AS sajat,
-        (SELECT COUNT(*) FROM szavazatok s WHERE s.azon = k.azon) AS szavazat,
-        EXISTS (SELECT 1 FROM szavazatok s WHERE s.azon = k.azon AND s.eszkoz = ?) AS szavaztam
-      FROM keresek k WHERE k.allapot = 'elfogadva' AND k.cim <> ''
-      ORDER BY k.hely = 0, k.hely, k.ido LIMIT 30`).bind(eszkoz, eszkoz).all()).results.map((k) => ({
-      azon: k.azon, cim: k.cim, hely: Number(k.hely) | 0, szavazat: Number(k.szavazat),
-      sajat: Boolean(k.sajat), szavaztam: Boolean(k.szavaztam),
-    })) : [],
+    maradek: Math.max(0, (Number(sajatAdat.maradek ?? napi) | 0) - fuggo),
+    tiltva: Boolean(sajatAdat.tiltva),
+    szavaztam,
+    szavazatMaradek: Math.max(0, szavazatMaradek),
+    elteres,
   };
 }
 
-async function korlatHiba(db, eszkoz, ip, napi) {
-  if (await szam(db, MAI_SZAM_SQL, eszkoz, ma()) >= napi) {
-    return new KeresHiba(429, "daily_limit", `Ma már nem kérhetsz több számot (napi ${napi}).`);
-  }
-  if (await szam(db, IP_SQL, ip, most() - 3600) >= IP_ORANKENT) {
-    return new KeresHiba(429, "rate_limited", "Erről a hálózatról most túl sok kérés jött, próbáld később.");
-  }
-  if (await szam(db, SOR_SQL) >= MAX_VARAKOZO) {
-    return new KeresHiba(429, "queue_full", "Most túl sok kérés vár, próbáld később.");
-  }
-  return null;
+async function diakAllapot(db, eszkoz) {
+  const g = await gep(db);
+  const ny = await kozzetett(db);
+  const elerheto = gepElerheto(g);
+  const nap = ma();
+  const n = await eszkozNezet(db, eszkoz, ny, g);
+  const [sajat, sajatSor] = await Promise.all([
+    db.prepare("SELECT * FROM keresek WHERE eszkoz = ? AND nap = ? ORDER BY ido DESC LIMIT 30").bind(eszkoz, nap).all(),
+    db.prepare("SELECT azon FROM keresek WHERE eszkoz = ? AND allapot = 'elfogadva'").bind(eszkoz).all(),
+  ]);
+  const enyem = new Set(sajatSor.results.map((r) => r.azon));
+  const sor = elerheto ? lista(ny?.sor).filter((k) => k && typeof k.azon === "string").slice(0, 30).map((k) => ({
+    azon: k.azon,
+    cim: vag(String(k.cim ?? ""), 200),
+    hely: Number(k.hely) | 0,
+    szavazat: Math.max(0, (Number(k.szavazat) | 0) + (n.elteres.get(k.azon) ?? 0)),
+    sajat: enyem.has(k.azon),
+    szavaztam: n.szavaztam.has(k.azon),
+  })) : [];
+  return {
+    aktiv: elerheto && Boolean(ny?.aktiv ?? g.aktiv),
+    elerheto,
+    auto: Boolean(ny?.auto ?? g.auto),
+    cim: String(ny?.cim ?? g.cim),
+    napi: n.napi,
+    maradek: n.maradek,
+    max_perc: Number(ny?.max_perc ?? g.max_perc) | 0,
+    tiltva: n.tiltva,
+    sajat: sajat.results.map(nyilvanos),
+    szavazat_maradek: n.szavazatMaradek,
+    sor,
+  };
 }
 
 async function ujKeres(db, eszkoz, ip, nyersSzoveg, nyersNev) {
   if (typeof nyersSzoveg !== "string" || typeof nyersNev !== "string") {
     throw new KeresHiba(422, "validation_error", "Hibás kérés.");
   }
-  const g = await gep(db);
-  if (!gepElerheto(g)) {
+  if (!gepElerheto(await gep(db))) {
     throw new KeresHiba(503, "offline", "Az iskolarádió most nem elérhető, próbáld később.");
-  }
-  if (!g.aktiv) {
-    throw new KeresHiba(409, "disabled", "A zenekérés most nincs bekapcsolva.");
   }
   const szoveg = szokoz(nyersSzoveg);
   const nev = szokoz(nyersNev);
@@ -189,46 +216,32 @@ async function ujKeres(db, eszkoz, ip, nyersSzoveg, nyersNev) {
     throw new KeresHiba(422, "validation_error", `Legfeljebb ${MAX_SZOVEG} karakter lehet a kérés, ${MAX_NEV} a név.`);
   }
   youtubeEllenoriz(szoveg);
-  if ((g.tiltott_telefonok || []).includes(await telefonKulcs(eszkoz))) {
-    throw new KeresHiba(403, "device_blocked", "Erről a telefonról most nem kérhetsz számot.");
-  }
-  const napi = Math.max(1, Number(g.napi) | 0);
-  const elozetes = await korlatHiba(db, eszkoz, ip, napi);
-  if (elozetes) {
-    throw elozetes;
-  }
-  const t = most();
-  const nap = ma();
   const eredmeny = await db.prepare(
     `INSERT INTO keresek (azon, szoveg, nev, eszkoz, ip, ido, nap)
-     SELECT ?, ?, ?, ?, ?, ?, ?
-     WHERE (${MAI_SZAM_SQL.replace("COUNT(*) AS n", "COUNT(*)")}) < ?
-       AND (${IP_SQL.replace("COUNT(*) AS n", "COUNT(*)")}) < ?
-       AND (${SOR_SQL.replace("COUNT(*) AS n", "COUNT(*)")}) < ?`,
-  ).bind(veletlenAzon(), szoveg, nev, eszkoz, ip, t, nap, eszkoz, nap, napi, ip, t - 3600, IP_ORANKENT, MAX_VARAKOZO).run();
+     SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM keresek WHERE atadva = 0) < ?`,
+  ).bind(veletlenAzon(), szoveg, nev, eszkoz, ip, most(), ma(), BEJOVO_MAX).run();
   if (!eredmeny.meta.changes) {
-    throw (await korlatHiba(db, eszkoz, ip, napi)) || new KeresHiba(429, "queue_full", "Most túl sok kérés vár, próbáld később.");
+    throw new KeresHiba(503, "busy", "A rádió most nem győzi feldolgozni a kéréseket, próbáld később.");
   }
 }
 
 async function szavaz(db, eszkoz, azon) {
-  const k = typeof azon === "string" ? await db.prepare("SELECT eszkoz, allapot FROM keresek WHERE azon = ?").bind(azon).first() : null;
-  if (!k || k.allapot !== "elfogadva") {
+  const ny = await kozzetett(db);
+  if (typeof azon !== "string" || !lista(ny?.sor).some((k) => k && k.azon === azon)) {
     throw new KeresHiba(409, "not_votable", "Erre a kérésre most nem lehet szavazni.");
   }
-  if (k.eszkoz === eszkoz) {
+  const k = await db.prepare("SELECT eszkoz FROM keresek WHERE azon = ?").bind(azon).first();
+  if (k && k.eszkoz === eszkoz) {
     throw new KeresHiba(409, "own_request", "A saját kérésedre nem szavazhatsz.");
   }
-  const torolt = await db.prepare("DELETE FROM szavazatok WHERE azon = ? AND eszkoz = ?").bind(azon, eszkoz).run();
-  if (torolt.meta.changes) {
-    return;
+  const n = await eszkozNezet(db, eszkoz, ny, await gep(db));
+  if (!n.szavaztam.has(azon) && n.szavazatMaradek <= 0) {
+    throw new KeresHiba(429, "vote_limit", "Ma már nem szavazhatsz többet.");
   }
-  const nap = ma();
-  const uj = await db.prepare(`INSERT INTO szavazatok (azon, eszkoz, nap) SELECT ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM szavazatok WHERE eszkoz = ? AND nap = ?) < ?`)
-    .bind(azon, eszkoz, nap, eszkoz, nap, NAPI_SZAVAZAT).run();
-  if (!uj.meta.changes) {
-    throw new KeresHiba(429, "vote_limit", `Ma már nem szavazhatsz többet (napi ${NAPI_SZAVAZAT}).`);
+  const eredmeny = await db.prepare(`INSERT INTO szavazat_esemenyek (azon, eszkoz, ido)
+    SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM szavazat_esemenyek) < ?`).bind(azon, eszkoz, most(), BEJOVO_MAX).run();
+  if (!eredmeny.meta.changes) {
+    throw new KeresHiba(503, "busy", "A rádió most nem győzi feldolgozni a szavazatokat, próbáld később.");
   }
 }
 
@@ -236,7 +249,7 @@ async function lejartTakaritas(db) {
   const t = most();
   await db.batch([
     db.prepare("DELETE FROM keresek WHERE ido < ?").bind(t - MEGORZES_NAP * 86400),
-    db.prepare("DELETE FROM szavazatok WHERE azon NOT IN (SELECT azon FROM keresek)"),
+    db.prepare("DELETE FROM szavazat_esemenyek WHERE ido < ?").bind(t - 86400),
     db.prepare(`UPDATE keresek SET allapot = 'elutasitva', allapot_nev = 'Elutasítva',
       ok = 'A rádió nem tudta feldolgozni, próbáld újra.' WHERE allapot = 'kereses' AND ido < ?`).bind(t - ATADATLAN_LEJAR_MP),
   ]);
@@ -251,15 +264,12 @@ async function gepSzinkron(db, adat) {
     const n = Number.parseInt(v ?? alap, 10);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : 0));
   };
-  const tiltott = (Array.isArray(b.tiltott_telefonok) ? b.tiltott_telefonok : [])
-    .filter((t) => typeof t === "string" && /^[0-9a-f]{32}$/.test(t)).slice(0, 500);
   const uj = {
     aktiv: Boolean(b.aktiv ?? false),
     auto: Boolean(b.auto ?? true),
     cim: vag(szokoz(String(b.cim ?? "Közgáz FM")), 60),
     napi: korlat(b.napi, 3, 1, 20),
     max_perc: korlat(b.max_perc, 7, 1, 30),
-    tiltott_telefonok: tiltott,
     verzio: vag(String(adat.verzio ?? ""), 20),
   };
   const regi = await gep(db);
@@ -270,6 +280,18 @@ async function gepSzinkron(db, adat) {
   if (valtozott || t - Number(utolso) >= GEP_IRAS_MP) {
     muveletek.push(db.prepare(`INSERT INTO ertekek (kulcs, ertek) VALUES ('gep', ?)
       ON CONFLICT(kulcs) DO UPDATE SET ertek = excluded.ertek`).bind(JSON.stringify({ ...uj, utolso: t })));
+  }
+  if (adat.nyilvanos && typeof adat.nyilvanos === "object" && !Array.isArray(adat.nyilvanos)) {
+    const szoveg = JSON.stringify(adat.nyilvanos);
+    if (szoveg.length > 500_000) {
+      throw new KeresHiba(413, "too_large", "Túl nagy közzétett állapot.");
+    }
+    muveletek.push(db.prepare(`INSERT INTO ertekek (kulcs, ertek) VALUES ('nyilvanos', ?)
+      ON CONFLICT(kulcs) DO UPDATE SET ertek = excluded.ertek`).bind(szoveg));
+  }
+  const nyugta = Number.parseInt(adat.szavazat_nyugta ?? 0, 10);
+  if (Number.isFinite(nyugta) && nyugta > 0) {
+    muveletek.push(db.prepare("DELETE FROM szavazat_esemenyek WHERE id <= ?").bind(nyugta));
   }
   for (const a of (Array.isArray(adat.allapotok) ? adat.allapotok : []).slice(0, 500)) {
     if (!a || typeof a.azon !== "string" || !ERVENYES_ALLAPOTOK.includes(a.allapot)) {
@@ -285,11 +307,10 @@ async function gepSzinkron(db, adat) {
   await lejartTakaritas(db);
   const { results } = await db.prepare(`SELECT azon, szoveg, nev, eszkoz, ip, ido FROM keresek
     WHERE atadva = 0 AND allapot = 'kereses' ORDER BY ido LIMIT 20`).all();
-  const szavazatok = await db.prepare(`SELECT s.azon, COUNT(*) AS n FROM szavazatok s
-    JOIN keresek k ON k.azon = s.azon WHERE k.allapot = 'elfogadva' GROUP BY s.azon`).all();
+  const szavazatok = await db.prepare("SELECT id, azon, eszkoz FROM szavazat_esemenyek ORDER BY id LIMIT 200").all();
   return {
     uj: results.map((k) => ({ azon: k.azon, szoveg: k.szoveg, nev: k.nev, eszkoz: k.eszkoz, ip: k.ip, ido: isoIdo(Number(k.ido)) })),
-    szavazatok: Object.fromEntries(szavazatok.results.map((s) => [s.azon, Number(s.n)])),
+    szavazatok_uj: szavazatok.results.map((s) => ({ id: Number(s.id), azon: s.azon, eszkoz: s.eszkoz })),
     ido: isoIdo(t),
   };
 }

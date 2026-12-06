@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from kozgaz_fm import sajat_hangok
 from kozgaz_fm.hang import FORRAS_TIPUSOK
 from kozgaz_fm.orarend import CSENGOK, KULONLEGES, Szakasz, Tipus, allapot, nap_szoveg, napi_orak
-from kozgaz_fm.ui.elemek import Kartya, Oldal, cimke, gomb, ikon_gomb, kapcsolo, sor
+from kozgaz_fm.ui.elemek import Kartya, Oldal, SzamHaladas, cimke, gomb, ikon_gomb, kapcsolo, sor
 from kozgaz_fm.ui.idovonal import Idovonal
 from kozgaz_fm.ui.tema import SZIN, ikon, szam_betu
 from kozgaz_fm.vezerlo import Vezerlo
@@ -113,6 +113,9 @@ class Vezerlopult(Oldal):
         self.forras_valaszto = QComboBox()
         self.forras_valaszto.setMinimumHeight(38)
         self.forras_valaszto.activated.connect(self._forras_valasztva)
+        self.utana_valaszto = QComboBox()
+        self.utana_valaszto.setToolTip("Ez a lista indul, amikor a mostani lista utolsó száma is lement")
+        self.utana_valaszto.activated.connect(self._utana_valasztva)
         self.szam_cimke = cimke("Nem szól zene", "alcim", sortores=True)
         self.szam_cimke.setTextFormat(Qt.TextFormat.PlainText)
         self.szam_cimke.setMinimumHeight(48)
@@ -138,7 +141,9 @@ class Vezerlopult(Oldal):
         hangero_ikon = cimke()
         hangero_ikon.setPixmap(ikon("hangero").pixmap(20, 20))
         k.add(self.forras_valaszto)
+        k.add(sor(cimke("Utána:", "halvany"), self.utana_valaszto, nyujt=True))
         k.add(self.szam_cimke)
+        k.add(SzamHaladas(self.v.zene))
         k.add(self.forras_cimke)
         gombok = (self.elozo_gomb, self.lejatszas_gomb, self.kovetkezo_gomb, self.stop_gomb, self.kever_gomb)
         k.add(sor(None, *gombok, None, terkoz=14))
@@ -272,6 +277,22 @@ class Vezerlopult(Oldal):
         elif aktiv is not None:
             self.forras_valaszto.setCurrentIndex(max(0, self.forras_valaszto.findData(b.forrasok.index(aktiv))))
         self.forras_valaszto.blockSignals(False)
+        utana = self.v.kovetkezo_forras()
+        self.utana_valaszto.blockSignals(True)
+        self.utana_valaszto.clear()
+        self.utana_valaszto.addItem("Nincs – a mostani lista elölről kezdődik", -1)
+        for i, f in enumerate(b.forrasok):
+            if f.aktiv and f is not aktiv:
+                self.utana_valaszto.addItem(ikon(_forras_ikon(f.tipus), SZIN["szoveg"]), f.nev, i)
+        if utana is not None:
+            self.utana_valaszto.setCurrentIndex(max(0, self.utana_valaszto.findData(b.forrasok.index(utana))))
+        self.utana_valaszto.setEnabled(self.utana_valaszto.count() > 1)
+        self.utana_valaszto.blockSignals(False)
+
+    def _utana_valasztva(self, _sor: int) -> None:
+        index = self.utana_valaszto.currentData()
+        if isinstance(index, int):
+            self.v.kovetkezo_valasztas(index)
 
     def _forras_valasztva(self, _sor: int) -> None:
         index = self.forras_valaszto.currentData()
@@ -364,6 +385,9 @@ class Vezerlopult(Oldal):
         hely = next((n for n, (i, _s) in enumerate(alap, start=1) if i == pozicio), None)
         if hely is not None:
             reszek.append(f"alap lista: {hely}/{len(alap)}")
+        utana = self.v.kovetkezo_forras()
+        if utana is not None:
+            reszek.append(f"utána: {utana.nev}")
         self.forras_cimke.setText(" · ".join(reszek))
 
     def _hangero(self, ertek: int) -> None:

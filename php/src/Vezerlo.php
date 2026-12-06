@@ -108,6 +108,7 @@ final class Vezerlo
                 $this->keresekValtoztak = true;
             }
         };
+        $z->listaVege = fn() => $this->listaVege();
         $z->kiszurve = fn(string $s) => $this->log($s);
         $z->spotifySzoveg = fn(string $felirat, string $cim) => $this->spotifyDalszoveg($felirat, $cim);
         $this->tartalek->atvetel = function (): void {
@@ -286,6 +287,7 @@ final class Vezerlo
         $this->proba->zonak($zonak);
         $this->zene->zonak($zonak);
         $this->zene->keveres = $b['keveres'];
+        $this->zene->kovetkezoLista = $this->kovetkezoForras() !== null;
         $this->zene->gyorsitotar = $b['youtube_gyorsitotar'];
         $this->zene->elhalkitasMp = $b['elhalkitas'];
         $this->zene->atusztatasMp = $b['atusztatas'];
@@ -369,6 +371,37 @@ final class Vezerlo
         }
         [$forras, $this->musorBlokk] = $this->blokkForras(Orarend::het($most), $szunet);
         return $forras;
+    }
+
+    public function kovetkezoForras(): ?array
+    {
+        $f = $this->b['forrasok'][(int)$this->b['kovetkezo_forras']] ?? null;
+        return $f !== null && $f['aktiv'] && $f != $this->szoloForras() ? $f : null;
+    }
+
+    public function kovetkezoValasztas(int $index): void
+    {
+        $this->b['kovetkezo_forras'] = isset($this->b['forrasok'][$index]) ? $index : -1;
+        Beallitasok::ment($this->b);
+        $this->bIdo = (int)filemtime(Utvonalak::beallitasFajl());
+        $f = $this->kovetkezoForras();
+        $this->zene->kovetkezoLista = $f !== null;
+        $this->log($f !== null ? "Következő lejátszási lista: {$f['nev']}" : 'Következő lejátszási lista törölve');
+    }
+
+    private function listaVege(): void
+    {
+        $f = $this->kovetkezoForras();
+        $this->b['kovetkezo_forras'] = -1;
+        $this->zene->kovetkezoLista = false;
+        if ($f === null) {
+            Beallitasok::ment($this->b);
+            $this->bIdo = (int)filemtime(Utvonalak::beallitasFajl());
+            $this->zene->kovetkezo();
+            return;
+        }
+        $this->log("A lejátszási lista végére ért, jön a következő: {$f['nev']}");
+        $this->forrasValtas((int)array_search($f, $this->b['forrasok'], false));
     }
 
     public function szoloForras(): ?array
@@ -1205,6 +1238,13 @@ final class Vezerlo
                 $this->bIdo = (int)filemtime(Utvonalak::beallitasFajl());
                 $this->zene->hangero($this->b['zene_hangero']);
                 return true;
+            case 'kovetkezo_valtas':
+                $i = (int)$a['index'];
+                if ($i >= 0 && (!isset($this->b['forrasok'][$i]) || !$this->b['forrasok'][$i]['aktiv'])) {
+                    throw new Hiba('Nincs ilyen zeneforrás.', 'validation_error', 422);
+                }
+                $this->kovetkezoValasztas($i);
+                return true;
             case 'forras_valtas':
                 if (!isset($this->b['forrasok'][(int)$a['index']]) || !$this->b['forrasok'][(int)$a['index']]['aktiv']) {
                     throw new Hiba('Nincs ilyen zeneforrás.', 'validation_error', 422);
@@ -1397,6 +1437,9 @@ final class Vezerlo
                 'szol' => $z->szol(),
                 'cim' => $z->szol() ? $z->mostCim : '',
                 'forras' => $aktiv !== null ? array_search($aktiv, $this->b['forrasok'], false) : null,
+                'kovetkezo' => ($k = $this->kovetkezoForras()) !== null ? array_search($k, $this->b['forrasok'], false) : null,
+                'haladas' => ($h = $z->haladas()) !== null ? ['pozicio' => round($h[0], 1), 'hossz' => round($h[1], 1),
+                    'ido' => round(microtime(true), 2), 'fut' => $h[2]] : null,
                 'blokk' => $this->musorBlokk['nev'] ?? '',
                 'sor' => $z->szol() ? array_map(fn($p) => ['index' => $p[0], 'cim' => $p[1], 'kert' => $z->szamok[$p[0]]->kert],
                     $z->kovetkezok(max(8, count($z->kertSor()) + 2))) : [],

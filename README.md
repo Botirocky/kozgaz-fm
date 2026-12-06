@@ -116,6 +116,11 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.20.0
+- Song progress: the Dashboard, the Music page and both web interfaces show the elapsed time, a progress bar and the length of the current song.
+- Main and next playlist: pick a "Then" playlist next to the main one. When the last song of the main playlist has played, the next playlist starts and becomes the main one. Without it the main playlist starts over, as before.
+- Song requests: the Cloudflare Worker now only receives requests and votes and passes them to the school machine. Daily limits, blocked phones, the queue limit and vote counting are all decided on the school machine; the Worker just shows students what the machine published.
+
 ### 1.19.2
 - More polished interface: better contrast, more consistent font weights, corner radii and spacing in the desktop app, the web panel and the PHP interface.
 

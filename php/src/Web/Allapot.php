@@ -109,6 +109,8 @@ final class Allapot
                 'szol' => (bool)($zene['szol'] ?? false),
                 'cim' => (string)($zene['cim'] ?? ''),
                 'forras' => $zene['forras'] ?? null,
+                'kovetkezo' => $zene['kovetkezo'] ?? null,
+                'haladas' => $zene['haladas'] ?? null,
                 'forrasok' => $forrasok,
                 'hangero' => $b['zene_hangero'],
                 'blokk' => (string)($zene['blokk'] ?? ''),

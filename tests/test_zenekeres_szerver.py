@@ -43,6 +43,9 @@ class AlVezerlo:
     def log(self, szoveg: str) -> None:
         self.naplo.append(szoveg)
 
+    def telefon_tiltott(self, eszkoz: str) -> bool:
+        return eszkoz == "tiltott"
+
     def zenekeres_uj(self, szoveg, nev, eszkoz, ip, azon=""):
         if "tilos" in szoveg:
             raise KeresHiba("forbidden_word", "Ezt a kérést nem lehet elküldeni.")
@@ -80,11 +83,44 @@ def test_hely_a_sorban(sz):
     assert sz._allapotok()[0]["hely"] == 0
 
 
-def test_szavazatok_yt_szerint_a_lejatszonak(sz):
-    sz._kesz({"uj": [{"azon": "a1", "szoveg": "Queen", "eszkoz": "e" * 64}]}, [])
-    sz.v.keresek.lista[0].yt = "yt1"
-    sz._kesz({"uj": [], "szavazatok": {"a1": 3, "ismeretlen": 9}}, [])
-    assert sz.v.pontok == [{"yt1": 3}]
+def test_szavazas_a_gepen_dol_el(sz):
+    sz._kesz({"uj": [{"azon": "a1", "szoveg": "Queen", "eszkoz": "e" * 64},
+                     {"azon": "a2", "szoveg": "Abba", "eszkoz": "f" * 64}]}, [])
+    for k, yt in zip(sz.v.keresek.lista, ("yt1", "yt2"), strict=True):
+        k.yt, k.cim, k.allapot = yt, k.szoveg, "elfogadva"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": 1, "azon": "a1", "eszkoz": "s1"},
+                                          {"id": 2, "azon": "a1", "eszkoz": "e" * 64},
+                                          {"id": 3, "azon": "ismeretlen", "eszkoz": "s1"},
+                                          {"id": 4, "azon": "a2", "eszkoz": "s2"},
+                                          {"id": 5, "azon": "a2", "eszkoz": "s1"},
+                                          {"id": 6, "azon": "a2", "eszkoz": "s1"}]}, [])
+    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 1}
+    assert sz._nyugta == 6
+    ny = sz._nyilvanos()
+    assert {e["azon"]: e["szavazat"] for e in ny["sor"]} == {"a1": 1, "a2": 1}
+    assert ny["eszkozok"]["s1"]["szavaztam"] == ["a1"]
+    assert ny["eszkozok"]["s1"]["szavazat_maradek"] == 4
+    assert ny["eszkozok"]["e" * 64]["maradek"] == 2
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": 5, "azon": "a2", "eszkoz": "s9"}]}, [])
+    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 1}
+
+
+def test_szavazat_napi_korlat_es_kozzetetel_csak_valtozaskor(sz, monkeypatch):
+    sz._kesz({"uj": [{"azon": f"a{i}", "szoveg": f"Szám {i}", "eszkoz": f"k{i}"} for i in range(7)]}, [])
+    for k in sz.v.keresek.lista:
+        k.yt, k.cim, k.allapot = k.azon, k.szoveg, "elfogadva"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": i + 1, "azon": f"a{i}", "eszkoz": "s"} for i in range(7)]}, [])
+    assert sz.szavazatok.szavaztam("s") == ["a0", "a1", "a2", "a3", "a4"]
+    kuldott = []
+    monkeypatch.setattr(zenekeres_szerver.hatter, "futtat", lambda f, ok, hiba: kuldott.append(f))
+    monkeypatch.setattr(zenekeres_szerver, "kuld", lambda cim, kulcs, adat: adat)
+    sz._kor()
+    adat = kuldott[-1]()
+    assert adat["szavazat_nyugta"] == 7 and adat["nyilvanos"]["eszkozok"]["s"]["szavazat_maradek"] == 0
+    sz._kesz({"uj": []}, [], json.dumps(adat["nyilvanos"], sort_keys=True))
+    sz._fut = False
+    sz._kor()
+    assert "nyilvanos" not in kuldott[-1]()
 
 
 def test_ugyanaz_az_azonosito_ketszer_nem(sz):

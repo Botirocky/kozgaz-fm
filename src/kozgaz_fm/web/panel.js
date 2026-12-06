@@ -177,7 +177,11 @@ function megjelenit(a) {
   if (z.szol && z.most_kert) reszek.push("kért zene szól");
   if (z.kert_db) reszek.push(`${z.kert_db} kért zene várakozik`);
   if (alap) reszek.push(alap);
+  const utana = z.forrasok.find((f) => f.index === z.kovetkezo);
+  if (utana) reszek.push(`utána: ${utana.nev}`);
   hely.textContent = reszek.join(" · ");
+  haladas = z.haladas ? { ...z.haladas, kapott: Date.now() } : null;
+  haladasRajzol();
   hely.hidden = !reszek.length;
   $("zene-gomb").textContent = z.szol ? "Zene leállítása" : "Zene indítása";
   $("kovetkezo-gomb").disabled = !z.szol;
@@ -187,6 +191,8 @@ function megjelenit(a) {
   const forrasok = z.forrasok.map((f) => [String(f.index), f.nev]);
   if (!forrasok.length) forrasok.push(["", "Nincs zeneforrás beállítva"]);
   opciok($("forras"), forrasok, z.forras === null ? "" : String(z.forras));
+  opciok($("kovetkezo-forras"), [["-1", "Nincs – a mostani lista elölről kezdődik"],
+    ...z.forrasok.filter((f) => f.index !== z.forras).map((f) => [String(f.index), f.nev])], String(z.kovetkezo ?? -1));
   if (document.activeElement !== $("hangero") && hangeroKuldes === null) {
     $("hangero").value = z.hangero;
     $("hangero-ertek").textContent = `${z.hangero}%`;
@@ -574,6 +580,31 @@ $("menetrend").addEventListener("scroll", (e) => {
 $("keveres").addEventListener("change", (e) => {
   muvelet("PATCH", "/zene", { keveres: e.target.checked }, e.target.checked ? "Keverés bekapcsolva" : "Keverés kikapcsolva");
 });
+
+$("kovetkezo-forras").addEventListener("change", (e) => {
+  muvelet("PATCH", "/zene", { kovetkezo: Number(e.target.value) }, "Következő lista beállítva");
+});
+
+let haladas = null;
+
+function percMp(mp) {
+  const m = Math.max(0, Math.floor(mp));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+function haladasRajzol() {
+  const doboz = $("szam-haladas");
+  doboz.hidden = !haladas;
+  if (!haladas) return;
+  const h = haladas;
+  const poz = Math.min(h.hossz, h.pozicio + (h.fut ? (Date.now() - h.kapott) / 1000 : 0));
+  $("haladas-sav").style.width = `${(100 * poz) / h.hossz}%`;
+  $("haladas-eltelt").textContent = percMp(poz);
+  $("haladas-hossz").textContent = percMp(h.hossz);
+  doboz.title = `Még ${percMp(h.hossz - poz)} van hátra a számból`;
+}
+
+setInterval(haladasRajzol, 500);
 
 $("forras").addEventListener("change", (e) => {
   if (e.target.value !== "") muvelet("PATCH", "/zene", { forras: Number(e.target.value) }, "Zeneforrás átállítva");

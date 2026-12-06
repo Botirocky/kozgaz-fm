@@ -259,6 +259,9 @@ final class Api
         if (array_key_exists('forras', $adat)) {
             $this->parancs('forras_valtas', ['index' => $this->egesz($adat, 'forras', 0, 1000)]);
         }
+        if (array_key_exists('kovetkezo', $adat)) {
+            $this->parancs('kovetkezo_valtas', ['index' => $this->egesz($adat, 'kovetkezo', -1, 1000)]);
+        }
         return Allapot::teljes($this->app->b);
     }
 

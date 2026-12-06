@@ -233,3 +233,9 @@ textarea { min-height: 80px; resize: vertical; }
 }
 .lejatszasi-lista { max-height: 360px; overflow-y: auto; }
 .lejatszasi-lista .lista-elem.aktiv { background: var(--kek-halvany); border-left: 3px solid var(--kek); font-weight: 600; }
+
+.szam-haladas { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.szam-haladas .halado { flex: 1; margin-top: 0; height: 4px; }
+.szam-haladas .halado > div { transition: none; }
+.szam-haladas span { min-width: 36px; font-variant-numeric: tabular-nums; }
+.szam-haladas span:last-child { text-align: right; }

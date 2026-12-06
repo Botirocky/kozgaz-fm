@@ -9,18 +9,23 @@ final class ZenekeresSzerver
     public const KOR_MP = 4;
     public const HIBA_KOR_MP = 20;
     public const MAX_UJ = 20;
+    public const MAX_SZAVAZAT = 200;
 
     public string $hiba = '';
     public ?int $utolso = null;
     private array $tavoli = [];
     private array $elkuldott = [];
     private array $kozvetlen = [];
+    public Szavazatok $szavazatok;
+    private int $nyugta = 0;
+    private string $kozzetett = '';
     private bool $fut = false;
     private float $kovetkezo = 1.0;
 
     public function __construct(private readonly Hatter $hatter, private readonly Vezerlo $v)
     {
         $this->kovetkezo = microtime(true) + 1;
+        $this->szavazatok = new Szavazatok();
     }
 
     public static function szerverCim(string $cim): string
@@ -64,6 +69,7 @@ final class ZenekeresSzerver
         $this->hiba = '';
         $this->utolso = null;
         $this->elkuldott = [];
+        $this->kozzetett = '';
         $this->kovetkezo = microtime(true) + 0.2;
     }
 
@@ -76,15 +82,49 @@ final class ZenekeresSzerver
             'tiltott_telefonok' => array_values(array_column(array_filter($b['tiltott_telefonok'], static fn($t) => $t['ig'] >= $ma), 'kulcs'))];
     }
 
-    private function allapotok(): array
+    private function helyek(): array
     {
-        $lista = [];
         $helyek = [];
         foreach ($this->v->zene->kertSor() as $n => [, $szam]) {
             if ($szam->yt !== '' && !isset($helyek[$szam->yt])) {
                 $helyek[$szam->yt] = $n + 1;
             }
         }
+        return $helyek;
+    }
+
+    private function nyilvanos(): array
+    {
+        $b = $this->v->b;
+        $helyek = $this->helyek();
+        $szamok = $this->szavazatok->szamok();
+        $sor = [];
+        foreach ($this->v->keresek->lista as $k) {
+            if (isset($this->tavoli[$k['azon']]) && $k['allapot'] === 'elfogadva' && $k['cim'] !== '') {
+                $sor[] = ['azon' => $k['azon'], 'cim' => $k['cim'], 'hely' => $helyek[$k['yt']] ?? 0, 'szavazat' => $szamok[$k['azon']] ?? 0];
+            }
+        }
+        usort($sor, static fn($a, $c) => [$a['hely'] === 0, $a['hely']] <=> [$c['hely'] === 0, $c['hely']]);
+        $eszkozok = array_fill_keys(array_column($this->v->keresek->mai(), 'eszkoz'), true);
+        foreach ($this->szavazatok->leadott as $e) {
+            $eszkozok += array_fill_keys(array_map('strval', array_keys($e)), true);
+        }
+        ksort($eszkozok, SORT_STRING);
+        $adat = [];
+        foreach (array_keys($eszkozok) as $e) {
+            $e = (string)$e;
+            $adat[$e] = ['maradek' => $this->v->keresek->maradek($e, (int)$b['zenekeres_napi']), 'szavaztam' => $this->szavazatok->szavaztam($e),
+                'szavazat_maradek' => $this->szavazatok->maradek($e), 'tiltva' => $this->v->telefonTiltott($e)];
+        }
+        return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'eszkozok' => (object)$adat,
+            'max_perc' => $b['zenekeres_max_perc'], 'napi' => $b['zenekeres_napi'], 'sor' => array_slice($sor, 0, 30),
+            'szavazat_napi' => Szavazatok::NAPI];
+    }
+
+    private function allapotok(): array
+    {
+        $lista = [];
+        $helyek = $this->helyek();
         foreach ($this->v->keresek->lista as $k) {
             if (isset($this->tavoli[$k['azon']])) {
                 $adat = Zenekeres::nyilvanos($k) + ['hely' => $k['allapot'] === 'elfogadva' ? ($helyek[$k['yt']] ?? 0) : 0];
@@ -116,10 +156,23 @@ final class ZenekeresSzerver
             return;
         }
         $allapotok = $this->allapotok();
+        $nyilvanos = json_encode($this->nyilvanos(), JSON_UNESCAPED_UNICODE);
         $this->fut = true;
         $this->hatter->futtat('zenekeres_szerver', ['cim' => $cim, 'kulcs' => trim($this->v->b['zenekeres_szerver_kulcs']),
-            'adat' => ['beallitasok' => $this->beallitasok(), 'allapotok' => $allapotok, 'verzio' => KFM_VERZIO]],
-            fn(?array $valasz) => $this->kesz($valasz ?? [], $allapotok), fn(string $h) => $this->hibas($h), 'alap', 20);
+            'adat' => $this->kuldendo($allapotok, $nyilvanos)],
+            fn(?array $valasz) => $this->kesz($valasz ?? [], $allapotok, $nyilvanos), fn(string $h) => $this->hibas($h), 'alap', 20);
+    }
+
+    private function kuldendo(array $allapotok, string $nyilvanos): array
+    {
+        $adat = ['beallitasok' => $this->beallitasok(), 'allapotok' => $allapotok, 'verzio' => KFM_VERZIO];
+        if ($nyilvanos !== $this->kozzetett) {
+            $adat['nyilvanos'] = json_decode($nyilvanos);
+        }
+        if ($this->nyugta > 0) {
+            $adat['szavazat_nyugta'] = $this->nyugta;
+        }
+        return $adat;
     }
 
     private function hibas(string $uzenet): void
@@ -132,7 +185,7 @@ final class ZenekeresSzerver
         $this->kovetkezo = microtime(true) + self::HIBA_KOR_MP;
     }
 
-    private function kesz(array $valasz, array $elkuldott): void
+    private function kesz(array $valasz, array $elkuldott, string $nyilvanos = ''): void
     {
         $this->fut = false;
         if ($this->hiba !== '') {
@@ -143,22 +196,32 @@ final class ZenekeresSzerver
         foreach ($elkuldott as $adat) {
             $this->elkuldott[$adat['azon']] = $adat;
         }
+        if ($nyilvanos !== '') {
+            $this->kozzetett = $nyilvanos;
+        }
         foreach (array_slice(is_array($valasz['uj'] ?? null) ? $valasz['uj'] : [], 0, self::MAX_UJ) as $elem) {
             if (is_array($elem)) {
                 $this->fogad($elem);
             }
         }
         $this->takarit();
-        if (is_array($valasz['szavazatok'] ?? null)) {
-            $pontok = [];
-            foreach ($this->v->keresek->lista as $k) {
-                if ($k['yt'] !== '' && isset($valasz['szavazatok'][$k['azon']])) {
-                    $pontok[$k['yt']] = (int)$valasz['szavazatok'][$k['azon']];
-                }
+        foreach (array_slice(is_array($valasz['szavazatok_uj'] ?? null) ? $valasz['szavazatok_uj'] : [], 0, self::MAX_SZAVAZAT) as $e) {
+            if (is_array($e) && is_int($e['id'] ?? null) && $e['id'] > $this->nyugta) {
+                $this->nyugta = $e['id'];
+                $this->szavazatok->valt((string)($e['azon'] ?? ''), (string)($e['eszkoz'] ?? ''), $this->v->keresek);
             }
-            $this->v->zene->kertRendez($pontok);
         }
-        $this->kovetkezo = microtime(true) + ($this->allapotok() ? 0.2 : self::KOR_MP);
+        $this->szavazatok->takarit($this->v->keresek);
+        $szamok = $this->szavazatok->szamok();
+        $pontok = [];
+        foreach ($this->v->keresek->lista as $k) {
+            if ($k['yt'] !== '' && isset($this->tavoli[$k['azon']])) {
+                $pontok[$k['yt']] = $szamok[$k['azon']] ?? 0;
+            }
+        }
+        $this->v->zene->kertRendez($pontok);
+        $tobb = $this->allapotok() || json_encode($this->nyilvanos(), JSON_UNESCAPED_UNICODE) !== $this->kozzetett;
+        $this->kovetkezo = microtime(true) + ($tobb ? 0.2 : self::KOR_MP);
     }
 
     private function fogad(array $elem): void

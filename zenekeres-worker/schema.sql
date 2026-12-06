@@ -18,10 +18,12 @@ CREATE INDEX IF NOT EXISTS keresek_atadva ON keresek (atadva);
 CREATE INDEX IF NOT EXISTS keresek_ip ON keresek (ip, ido);
 CREATE INDEX IF NOT EXISTS keresek_allapot ON keresek (allapot);
 CREATE TABLE IF NOT EXISTS ertekek (kulcs TEXT PRIMARY KEY, ertek TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS szavazatok (
+CREATE INDEX IF NOT EXISTS keresek_ido ON keresek (ido);
+CREATE TABLE IF NOT EXISTS szavazat_esemenyek (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     azon TEXT NOT NULL,
     eszkoz TEXT NOT NULL,
-    nap TEXT NOT NULL,
-    PRIMARY KEY (azon, eszkoz)
+    ido INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS szavazatok_eszkoz ON szavazatok (eszkoz, nap);
+CREATE INDEX IF NOT EXISTS szavazat_esemenyek_eszkoz ON szavazat_esemenyek (eszkoz);
+DROP TABLE IF EXISTS szavazatok;

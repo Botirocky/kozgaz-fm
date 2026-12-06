@@ -337,3 +337,9 @@ dialog p { color: var(--halvany); margin-top: 8px; }
 .stat-top { margin: 16px 0 0; padding-left: 22px; color: var(--szoveg); }
 .stat-top li { padding: 3px 0; overflow-wrap: anywhere; }
 .stat-top .ures { list-style: none; margin-left: -22px; color: var(--halvany); }
+
+.szam-haladas { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+.szam-haladas span { min-width: 36px; font-size: .85rem; color: var(--halvany, #667); }
+.szam-haladas span:last-child { text-align: right; }
+.szam-haladas .halado { flex: 1; height: 4px; border-radius: 2px; background: var(--kek-halvany); overflow: hidden; }
+.szam-haladas .halado > div { height: 100%; width: 0; background: var(--kek); }

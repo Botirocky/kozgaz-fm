@@ -90,6 +90,11 @@
     <section class="blokk zene" aria-labelledby="zene-cim">
       <h2 id="zene-cim">Szünetzene</h2>
       <p id="zene-szam" class="zene-szam">Nem szól zene</p>
+      <div id="szam-haladas" class="szam-haladas" hidden>
+        <span id="haladas-eltelt"></span>
+        <div class="halado"><div id="haladas-sav"></div></div>
+        <span id="haladas-hossz"></span>
+      </div>
       <p id="zene-hely" class="zene-hely" hidden></p>
       <div class="sor">
         <button type="button" id="zene-gomb" class="gomb fo" data-muvelet="zene">Zene indítása</button>
@@ -104,6 +109,8 @@
       </div>
       <label for="forras">Zeneforrás</label>
       <select id="forras"></select>
+      <label for="kovetkezo-forras">Utána ez jön</label>
+      <select id="kovetkezo-forras"></select>
       <label for="hangero">Hangerő <output id="hangero-ertek" for="hangero"></output></label>
       <input id="hangero" type="range" min="0" max="100" step="1">
     </section>

@@ -152,6 +152,7 @@ class Beallitasok:
     zene_kihagyott_szunetek: list[int] = field(default_factory=list)
     forrasok: list[ZeneForras] = field(default_factory=list)
     aktiv_forras: int = 0
+    kovetkezo_forras: int = -1
     keveres: bool = True
     youtube_gyorsitotar: bool = True
     hangero_kiegyenlites: bool = True

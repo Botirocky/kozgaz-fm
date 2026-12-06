@@ -153,6 +153,7 @@ class Vezerlo(QObject):
         self.zene.allapot_valtozott.connect(lambda _: self.frissult.emit())
         self.zene.allapot_valtozott.connect(self._zene_allapot_stat)
         self.zene.kert_szol.connect(self._kert_szol)
+        self.zene.lista_vege.connect(self._lista_vege)
         self.zene.kiszurve.connect(self.log)
         self._ora = QTimer(self)
         self._ora.setInterval(250)
@@ -352,6 +353,7 @@ class Vezerlo(QObject):
         self.zene.zonak(zonak)
         self.bemondo.zona_mod = bool(b.zonak)
         self.zene.keveres = b.keveres
+        self.zene.kovetkezo_lista = self.kovetkezo_forras() is not None
         self.zene.gyorsitotar = b.youtube_gyorsitotar
         self.zene.elhalkitas_mp = b.elhalkitas
         self.zene.atusztatas_mp = b.atusztatas
@@ -463,6 +465,30 @@ class Vezerlo(QObject):
         if 0 <= self.b.aktiv_forras < len(self.b.forrasok) and self.b.forrasok[self.b.aktiv_forras].aktiv:
             return self.b.forrasok[self.b.aktiv_forras]
         return forrasok[0] if forrasok else None
+
+    def kovetkezo_forras(self) -> ZeneForras | None:
+        i = self.b.kovetkezo_forras
+        if 0 <= i < len(self.b.forrasok) and self.b.forrasok[i].aktiv and self.b.forrasok[i] is not self.szolo_forras():
+            return self.b.forrasok[i]
+        return None
+
+    def kovetkezo_valasztas(self, index: int) -> None:
+        self.b.kovetkezo_forras = index if 0 <= index < len(self.b.forrasok) else -1
+        self.b.mentes()
+        self.zene.kovetkezo_lista = self.kovetkezo_forras() is not None
+        f = self.kovetkezo_forras()
+        self.log(f"Következő lejátszási lista: {f.nev}" if f else "Következő lejátszási lista törölve")
+        self.frissult.emit()
+
+    def _lista_vege(self) -> None:
+        f = self.kovetkezo_forras()
+        self.b.kovetkezo_forras = -1
+        self.zene.kovetkezo_lista = False
+        if f is None:
+            self.zene.kovetkezo()
+            return
+        self.log(f"A lejátszási lista végére ért, jön a következő: {f.nev}")
+        self.forras_valtas(self.b.forrasok.index(f))
 
     def _blokk_forras(self, nap: int, szunet: int) -> tuple[ZeneForras | None, Musorblokk | None]:
         blokk = musorblokk(self.b, nap, szunet)

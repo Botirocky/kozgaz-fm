@@ -13,6 +13,7 @@ from kozgaz_fm.szuro import KORHATAR, Szuro
 MAX_SZOVEG = 150
 MAX_NEV = 30
 MAX_VARAKOZO = 40
+NAPI_SZAVAZAT = 5
 IP_ORANKENT = 20
 AUTO_MAX_SOR = 10
 TELEFON_TILTAS_NAP = 7
@@ -218,3 +219,45 @@ class Keresek:
     def _elutasit(self, k: Keres, ok: str) -> None:
         k.allapot = "elutasitva"
         k.ok = ok
+
+
+class Szavazatok:
+    def __init__(self, ido: Callable[[], datetime] = datetime.now) -> None:
+        self._ido = ido
+        self.leadott: dict[str, dict[str, str]] = {}
+
+    def _ma(self) -> str:
+        return self._ido().date().isoformat()
+
+    def mai(self, eszkoz: str) -> int:
+        ma = self._ma()
+        return sum(1 for e in self.leadott.values() if e.get(eszkoz) == ma)
+
+    def maradek(self, eszkoz: str) -> int:
+        return max(0, NAPI_SZAVAZAT - self.mai(eszkoz))
+
+    def szavaztam(self, eszkoz: str) -> list[str]:
+        return [azon for azon, e in self.leadott.items() if eszkoz in e]
+
+    def valt(self, azon: str, eszkoz: str, keresek: Keresek) -> bool:
+        try:
+            k = keresek.keres(azon)
+        except KeresHiba:
+            return False
+        if k.allapot != "elfogadva" or k.eszkoz == eszkoz:
+            return False
+        e = self.leadott.setdefault(azon, {})
+        if eszkoz in e:
+            del e[eszkoz]
+            return True
+        if self.maradek(eszkoz) <= 0:
+            return False
+        e[eszkoz] = self._ma()
+        return True
+
+    def szamok(self) -> dict[str, int]:
+        return {azon: len(e) for azon, e in self.leadott.items() if e}
+
+    def takarit(self, keresek: Keresek) -> None:
+        elfogadott = {k.azon for k in keresek.lista if k.allapot == "elfogadva"}
+        self.leadott = {a: e for a, e in self.leadott.items() if a in elfogadott and e}

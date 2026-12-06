@@ -24,6 +24,8 @@ final class ZeneLejatszo
     public array $szamok = [];
     private array $fuggoKert = [];
     public int $index = 0;
+    public bool $kovetkezoLista = false;
+    private bool $vegereErt = false;
     public bool $keveres = true;
     public bool $gyorsitotar = true;
     public int $hangeroErtek = 60;
@@ -55,6 +57,7 @@ final class ZeneLejatszo
 
     public ?\Closure $szamValtozott = null;
     public ?\Closure $kertSzol = null;
+    public ?\Closure $listaVege = null;
     public ?\Closure $allapotValtozott = null;
     public ?\Closure $hibaJelzes = null;
     public ?\Closure $listaValtozott = null;
@@ -421,6 +424,7 @@ final class ZeneLejatszo
         $this->fuggoKert = array_merge(array_values(array_filter($this->szamok, static fn(Szam $s) => $s->kert)), $this->fuggoKert);
         $this->szamok = [];
         $this->index = 0;
+        $this->vegereErt = false;
         $this->generacio++;
         $this->spotifyKihagyas = 0;
         $this->betoltesAlatt = false;
@@ -518,11 +522,34 @@ final class ZeneLejatszo
         $this->jatszd($this->index);
     }
 
+    private function listaVegen(): bool
+    {
+        return $this->kovetkezoLista && !$this->spotifyMod() && $this->index + 1 >= count($this->szamok);
+    }
+
+    public function haladas(): ?array
+    {
+        if ($this->spotifyMod() || !$this->szamok) {
+            return null;
+        }
+        $hossz = $this->fo->hossz();
+        if ($hossz <= 0) {
+            return null;
+        }
+        return [min(max($this->fo->pozicio(), 0.0), $hossz), $hossz, $this->szol && $this->fo->szol() && !$this->fo->szunetel()];
+    }
+
     private function jatszd(int $index): void
     {
         if (!$this->szamok) {
             return;
         }
+        if ($this->kovetkezoLista && (($this->vegereErt && $index === $this->index) || $index >= count($this->szamok))) {
+            $this->vegereErt = false;
+            $this->jel($this->listaVege);
+            return;
+        }
+        $this->vegereErt = false;
         $this->kifutoLeallit();
         $this->index = (($index % count($this->szamok)) + count($this->szamok)) % count($this->szamok);
         $szam = $this->szamok[$this->index];
@@ -761,7 +788,11 @@ final class ZeneLejatszo
             }
             if ($kovetkezore && $this->szamok) {
                 $this->fo->allj();
-                $this->index = ($this->index + 1) % count($this->szamok);
+                if ($this->listaVegen()) {
+                    $this->vegereErt = true;
+                } else {
+                    $this->index = ($this->index + 1) % count($this->szamok);
+                }
             } else {
                 $this->fo->szunet(true);
             }
@@ -1061,6 +1092,9 @@ final class ZeneLejatszo
         }
         $vegeCsend = $this->csendMp($this->szamok[$this->index % count($this->szamok)]->helyi)[1];
         if ($pozicio < Atuszas::kezdetMp($hossz, $vegeCsend, $atusztatas)) {
+            return;
+        }
+        if ($this->listaVegen()) {
             return;
         }
         $kovetkezo = ($this->index + 1) % count($this->szamok);

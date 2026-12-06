@@ -5,6 +5,11 @@ Nyilvános, ingyenes közvetítő a diákok telefonja és az iskolai gép közö
 (asztali vagy webes Közgáz FM) pedig 4 másodpercenként **kifelé** lekérdezi. Az iskola
 hálózatán így semmit nem kell befelé megnyitni.
 
+A Worker **nem dönt**: nincs benne napi keret, telefontiltás, sorlimit vagy szavazatszámlálás. A kéréseket
+és a szavazatokat eltárolja, az iskolai gép elviszi őket, ott dől el minden, és a gép közzéteszi (`nyilvanos`) a
+diákoknak szóló állapotot (sor, szavazatok, eszközönkénti maradék keret). A Worker csak a túlterhelés ellen véd
+(legfeljebb 500 feldolgozatlan kérés/szavazat).
+
 A protokoll ugyanaz, mint a `zenekeres-szerver/` PHP-s változaté (`/api/zenekeres`,
 `/api/gep`, `/egeszseg`), csak D1 (SQLite) adatbázissal. Zenefájlokat nem tárol, ezért az
 `/api/zenek` 503-at ad.

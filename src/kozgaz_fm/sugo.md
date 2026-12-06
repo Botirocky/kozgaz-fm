@@ -100,6 +100,9 @@ név, forrás, napok, és hogy minden szünetben vagy csak a kijelöltekben szó
 - A szünet **sorszáma** számít (az „1. szünet” az 1. óra utáni), így rövidített napokon is ugyanaz a lista szól.
 - Ha több blokk illik, a listában **feljebb álló** nyer (a nyilakkal rendezhető).
 - Ha egyik sem illik, a kiválasztott (*Ez szóljon*) forrás szól.
+- **Utána ez:** a *Zene* oldalon (vagy a *Vezérlőpult* „Utána:” mezőjében) kijelölhetsz egy következő listát. Amikor a
+  fő lista utolsó száma is lement, ez indul, és onnantól ez lesz a fő lista. Ha nincs kijelölve, a fő lista elölről kezdődik.
+- A **Vezérlőpulton** és a *Zene* oldalon a csík mutatja, hol tart a szám (eltelt idő / teljes hossz).
 - Ha egy szünetben kézzel másik forrást választasz, az a szünet végéig érvényes, utána újra a blokkok döntenek.
 - A program forrásonként megjegyzi, hol tartott (4 órán át), így a visszatérő lista nem az elejéről kezdi.
 

@@ -445,9 +445,10 @@ const Pult = {
     const sor = z.szol && z.sor.length ? el('div', { class: 'lista', style: 'margin-top:10px' }, el('div', { class: 'lista-elem halvany kicsi-szoveg', text: 'Következik (kattints az ugráshoz):' }),
       z.sor.map((s) => el('div', { class: 'lista-elem' }, s.kert ? el('span', { class: 'jel kek', text: 'Kért' }) : null, el('span', { class: 'noveszt', text: s.cim }),
         el('button', { class: 'gomb kicsi', text: 'Ugrás', onclick: () => muvelet('POST', '/api/v1/zene/ugras', { index: s.index, cim: s.cim }) })))) : null;
-    this.zeneDoboz.replaceChildren(forras,
+    this.zeneDoboz.replaceChildren(forras, utanaValaszto(z),
       z.blokk ? el('div', { class: 'jel sarga', style: 'margin-top:6px', text: `Műsorblokk: ${z.blokk}` }) : null,
       el('div', { class: 'zene-cim', style: 'margin-top:10px', text: z.szol ? `♪ ${z.cim || '…'}` : 'Nem szól zene' }),
+      szamHaladas(z),
       el('div', { class: 'vezerlo-gombok' },
         el('button', { class: 'gomb ikonos nagy', text: '⏮', title: 'Előző', onclick: () => muvelet('POST', '/api/v1/zene/elozo') }),
         el('button', { class: 'gomb fo nagy', text: z.szol ? '⏸ Szünet' : '▶ Lejátszás', onclick: () => muvelet('POST', z.szol ? '/api/v1/zene/leallitas' : '/api/v1/zene/inditas') }),
@@ -616,16 +617,57 @@ function forrasCimMezo(f, frissit) {
   return szoveg(f, 'cim', f.tipus === 'mappa' ? 'Mappa' : 'Link', { valt: frissit, sugo, datalist: f.tipus === 'mappa' ? 'zene-mappak' : undefined });
 }
 
+function percMp(mp) {
+  const m = Math.max(0, Math.floor(mp));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function szamHaladas(z) {
+  const h = z.haladas;
+  if (!h || !h.hossz) return null;
+  const kapott = Date.now();
+  const sav = el('div');
+  const eltelt = el('span', { class: 'halvany kicsi-szoveg' });
+  const doboz = el('div', { class: 'szam-haladas' }, eltelt, el('div', { class: 'halado' }, sav), el('span', { class: 'halvany kicsi-szoveg', text: percMp(h.hossz) }));
+  doboz.frissit = () => {
+    const poz = Math.min(h.hossz, h.pozicio + (h.fut ? (Date.now() - kapott) / 1000 : 0));
+    sav.style.width = `${(100 * poz) / h.hossz}%`;
+    eltelt.textContent = percMp(poz);
+    doboz.title = `Még ${percMp(h.hossz - poz)} van hátra a számból`;
+  };
+  doboz.frissit();
+  return doboz;
+}
+
+setInterval(() => document.querySelectorAll('.szam-haladas').forEach((d) => d.frissit?.()), 500);
+
+function utanaValaszto(z) {
+  const s = el('select', { title: 'Ez a lista indul, amikor a mostani lista utolsó száma is lement' },
+    el('option', { value: '-1', text: 'Nincs – a mostani lista elölről kezdődik' }),
+    z.forrasok.filter((f) => f.index !== z.forras).map((f) => el('option', { value: f.index, text: f.nev })));
+  s.value = String(z.kovetkezo ?? -1);
+  s.disabled = z.forrasok.length < 2;
+  s.addEventListener('change', () => muvelet('PATCH', '/api/v1/zene', { kovetkezo: Number(s.value) }));
+  return el('label', { class: 'sor', style: 'margin-top:6px' }, el('span', { class: 'halvany', text: 'Utána:' }), s);
+}
+
 function helySzoveg(z) {
   const reszek = [];
   if (z.szol && z.most_kert) reszek.push('kért zene szól');
   if (z.kert_db) reszek.push(`${z.kert_db} kért zene várakozik`);
   if (z.alap && z.alap.hely) reszek.push(`alap lista: ${z.alap.hely}/${z.alap.osszes}`);
+  const utana = z.forrasok.find((f) => f.index === z.kovetkezo);
+  if (utana) reszek.push(`utána: ${utana.nev}`);
   return reszek.join(' · ');
 }
 
 function lejatszasiSor(doboz, a) {
   const z = a.zene;
+  if (!doboz.haladasHely) {
+    doboz.haladasHely = el('div');
+    doboz.before(doboz.haladasHely);
+  }
+  doboz.haladasHely.replaceChildren(szamHaladas(z) || '');
   const kulcs = JSON.stringify([z.szol, z.cim, z.most_kert, z.kertek, z.alap, z.alap_lista]);
   if (doboz.dataset.kulcs === kulcs) return;
   doboz.dataset.kulcs = kulcs;
@@ -662,7 +704,7 @@ const Zene = {
     this.moderalas = el('section', { class: 'kartya', id: 'moderalas' });
     this.main.replaceChildren(datalist,
       kartya('Lejátszási sor', this.sorDoboz),
-      beallitasKartya('Zeneforrások', ['forrasok', 'aktiv_forras'], (p, valt) => el('div', {},
+      beallitasKartya('Zeneforrások', ['forrasok', 'aktiv_forras', 'kovetkezo_forras'], (p, valt) => el('div', {},
         listaSzerkeszto(p.forrasok, {
           felirat: (f) => `${f.nev || 'Névtelen'} · ${({ mappa: 'Mappa', fajlok: 'Fájlok', youtube: 'YouTube', spotify: 'Spotify' })[f.tipus]}${f.aktiv ? '' : ' (kikapcsolva)'}`,
           uj: () => ({ tipus: 'mappa', nev: 'Új forrás', cim: r.zene_gyoker || '/zene', aktiv: true }), ujFelirat: 'Új zeneforrás', valt,
@@ -673,7 +715,9 @@ const Zene = {
               cim, kapcsolo(f, 'aktiv', 'Használható', '', frissit));
           },
         }),
-        p.forrasok.length ? valaszto(p, 'aktiv_forras', 'Alapértelmezett forrás', forrasOpciok(), valt) : null,
+        p.forrasok.length ? el('div', { class: 'mezok ket' }, valaszto(p, 'aktiv_forras', 'Fő lejátszási lista', forrasOpciok(), valt),
+          valaszto(p, 'kovetkezo_forras', 'Utána ez jön', [[-1, 'Nincs – a fő lista elölről kezdődik'], ...forrasOpciok()], valt,
+            'Amikor a fő lista utolsó száma is lement, ez a lista indul, és onnantól ez lesz a fő lista.')) : null,
         el('button', { class: 'gomb kicsi', text: 'Lista újratöltése (új fájlok, YouTube-lista)', onclick: () => api('POST', '/api/v1/forras-ujratoltes').then(() => uzenet('Újratöltés elindítva.', 'siker')) })),
         { leiras: `Helyi zene a konténer ${r.zene_gyoker || '/zene'} mappájában (a gépen: KFM_ZENE_MAPPA, alapból ~/Zenék).`, utana: () => this.rajzol() }),
       el('div', { class: 'racs' },

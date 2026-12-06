@@ -90,6 +90,7 @@ final class Beallitasok
             'zene_kihagyott_szunetek' => [],
             'forrasok' => [],
             'aktiv_forras' => 0,
+            'kovetkezo_forras' => -1,
             'keveres' => true,
             'youtube_gyorsitotar' => true,
             'hangero_kiegyenlites' => true,

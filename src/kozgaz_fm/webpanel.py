@@ -524,6 +524,9 @@ class WebMuveletek(_Fosszal):
                 "szol": v.zene.szol,
                 "cim": v.zene.most_cim if v.zene.szol else "",
                 "forras": b.forrasok.index(aktiv) if aktiv is not None else None,
+                "kovetkezo": b.forrasok.index(k) if (k := v.kovetkezo_forras()) is not None else None,
+                "haladas": {"pozicio": h[0] / 1000, "hossz": h[1] / 1000, "fut": h[2]}
+                if (h := v.zene.haladas()) is not None else None,
                 "forrasok": [{"index": i, "nev": f.nev, "tipus": f.tipus} for i, f in enumerate(b.forrasok)
                              if f.aktiv],
                 "hangero": b.zene_hangero,
@@ -621,6 +624,7 @@ class WebMuveletek(_Fosszal):
         b = self.v.b
         forras = _egesz(adat, "forras", 0, max(0, len(b.forrasok) - 1))
         hangero = _egesz(adat, "hangero", 0, 100)
+        kovetkezo = _egesz(adat, "kovetkezo", -1, max(0, len(b.forrasok) - 1))
         keveres = _logikai(adat, "keveres")
         if keveres is not None and keveres != b.keveres:
             self.v.log(f"Webpanel ({ip}): keverés {'be' if keveres else 'ki'}")
@@ -630,6 +634,10 @@ class WebMuveletek(_Fosszal):
                 raise WebHiba(422, "validation_error", "Ez a zeneforrás nem választható.")
             self.v.log(f"Webpanel ({ip}): zeneforrás – {b.forrasok[forras].nev}")
             self.v.forras_valtas(forras)
+        if kovetkezo is not None:
+            if kovetkezo >= 0 and not b.forrasok[kovetkezo].aktiv:
+                raise WebHiba(422, "validation_error", "Ez a zeneforrás nem választható.")
+            self.v.kovetkezo_valasztas(kovetkezo)
         if hangero is not None and hangero != b.zene_hangero:
             b.zene_hangero = hangero
             self.v.zene.hangero(hangero)

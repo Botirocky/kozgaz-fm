@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from kozgaz_fm import __version__, hatter
-from kozgaz_fm.zenekeres import KeresHiba
+from kozgaz_fm.zenekeres import NAPI_SZAVAZAT, KeresHiba, Szavazatok
 
 if TYPE_CHECKING:
     from kozgaz_fm.vezerlo import Vezerlo
@@ -20,6 +20,7 @@ KOR_MP = 4
 HIBA_KOR_MP = 20
 IDOKORLAT_MP = 10
 MAX_UJ = 20
+MAX_SZAVAZAT = 200
 
 
 class SzerverHiba(Exception):
@@ -68,6 +69,9 @@ class ZenekeresSzerver(QObject):
         self._tavoli: set[str] = set()
         self._elkuldott: dict[str, dict] = {}
         self._kozvetlen: dict[str, dict] = {}
+        self.szavazatok = Szavazatok()
+        self._nyugta = 0
+        self._kozzetett = ""
         self._fut = False
         self._ido = QTimer(self)
         self._ido.setSingleShot(True)
@@ -92,6 +96,7 @@ class ZenekeresSzerver(QObject):
         self.hiba = ""
         self.utolso = None
         self._elkuldott.clear()
+        self._kozzetett = ""
         self.valtozott.emit()
         if not self._fut:
             self._ido.start(200)
@@ -103,12 +108,32 @@ class ZenekeresSzerver(QObject):
                 "max_perc": b.zenekeres_max_perc,
                 "tiltott_telefonok": [t.kulcs for t in b.tiltott_telefonok if t.ig >= ma]}
 
-    def _allapotok(self) -> list[dict]:
-        lista = []
+    def _helyek(self) -> dict[str, int]:
         helyek: dict[str, int] = {}
         for n, (_, szam) in enumerate(self.v.zene.kert_sor(), 1):
             if szam.yt:
                 helyek.setdefault(szam.yt, n)
+        return helyek
+
+    def _nyilvanos(self) -> dict:
+        b = self.v.b
+        helyek = self._helyek()
+        szamok = self.szavazatok.szamok()
+        sor = sorted(({"azon": k.azon, "cim": k.cim, "hely": helyek.get(k.yt, 0), "szavazat": szamok.get(k.azon, 0)}
+                      for k in self.v.keresek.lista
+                      if k.azon in self._tavoli and k.allapot == "elfogadva" and k.cim),
+                     key=lambda e: (e["hely"] == 0, e["hely"]))[:30]
+        eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v}
+        return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
+                "max_perc": b.zenekeres_max_perc, "szavazat_napi": NAPI_SZAVAZAT, "sor": sor,
+                "eszkozok": {e: {"maradek": self.v.keresek.maradek(e, b.zenekeres_napi),
+                                 "tiltva": self.v.telefon_tiltott(e),
+                                 "szavazat_maradek": self.szavazatok.maradek(e),
+                                 "szavaztam": self.szavazatok.szavaztam(e)} for e in sorted(eszkozok)}}
+
+    def _allapotok(self) -> list[dict]:
+        lista = []
+        helyek = self._helyek()
         for k in self.v.keresek.lista:
             if k.azon in self._tavoli:
                 adat = {**k.nyilvanos(), "hely": helyek.get(k.yt, 0) if k.allapot == "elfogadva" else 0}
@@ -132,8 +157,13 @@ class ZenekeresSzerver(QObject):
         kulcs = self.v.b.zenekeres_szerver_kulcs.strip()
         allapotok = self._allapotok()
         adat = {"beallitasok": self._beallitasok(), "allapotok": allapotok, "verzio": __version__}
+        nyilvanos = json.dumps(self._nyilvanos(), sort_keys=True)
+        if nyilvanos != self._kozzetett:
+            adat["nyilvanos"] = json.loads(nyilvanos)
+        if self._nyugta:
+            adat["szavazat_nyugta"] = self._nyugta
         self._fut = True
-        hatter.futtat(lambda: kuld(cim, kulcs, adat), lambda v: self._kesz(v, allapotok),
+        hatter.futtat(lambda: kuld(cim, kulcs, adat), lambda v: self._kesz(v, allapotok, nyilvanos),
                       lambda e: self._hibas(str(e)))
 
     def _hibas(self, uzenet: str) -> None:
@@ -144,7 +174,7 @@ class ZenekeresSzerver(QObject):
         self.valtozott.emit()
         self._ido.start(HIBA_KOR_MP * 1000)
 
-    def _kesz(self, valasz: dict, elkuldott: list[dict]) -> None:
+    def _kesz(self, valasz: dict, elkuldott: list[dict], nyilvanos: str = "") -> None:
         self._fut = False
         if self.hiba:
             self.v.log("Zenekérés-szerver: a kapcsolat helyreállt")
@@ -152,17 +182,25 @@ class ZenekeresSzerver(QObject):
         self.utolso = datetime.now()
         for adat in elkuldott:
             self._elkuldott[adat["azon"]] = adat
+        if nyilvanos:
+            self._kozzetett = nyilvanos
         uj = valasz.get("uj")
         for elem in (uj if isinstance(uj, list) else [])[:MAX_UJ]:
             if isinstance(elem, dict):
                 self._fogad(elem)
         self._takarit()
-        szavazatok = valasz.get("szavazatok")
-        if isinstance(szavazatok, dict):
-            self.v.zene.kert_rendez({k.yt: int(szavazatok[k.azon]) for k in self.v.keresek.lista
-                                     if k.yt and k.azon in szavazatok})
+        esemenyek = valasz.get("szavazatok_uj")
+        for e in (esemenyek if isinstance(esemenyek, list) else [])[:MAX_SZAVAZAT]:
+            if isinstance(e, dict) and isinstance(e.get("id"), int) and e["id"] > self._nyugta:
+                self._nyugta = e["id"]
+                self.szavazatok.valt(str(e.get("azon") or ""), str(e.get("eszkoz") or ""), self.v.keresek)
+        self.szavazatok.takarit(self.v.keresek)
+        szamok = self.szavazatok.szamok()
+        self.v.zene.kert_rendez({k.yt: szamok.get(k.azon, 0) for k in self.v.keresek.lista
+                                 if k.yt and k.azon in self._tavoli})
         self.valtozott.emit()
-        self._ido.start(200 if self._allapotok() else KOR_MP * 1000)
+        tobb = bool(self._allapotok()) or json.dumps(self._nyilvanos(), sort_keys=True) != self._kozzetett
+        self._ido.start(200 if tobb else KOR_MP * 1000)
 
     def _fogad(self, elem: dict) -> None:
         azon, szoveg, nev, eszkoz, ip = (str(elem.get(m) or "") for m in ("azon", "szoveg", "nev", "eszkoz", "ip"))
