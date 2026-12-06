@@ -734,8 +734,15 @@ class ZeneLejatszo(QObject):
         if szam.yt in self._letoltes_alatt:
             return
         self._letoltes_alatt.add(szam.yt)
-        korhatar = self.korhatar_tiltas
-        hatter.futtat(lambda: youtube.letoltes(szam.yt, self._yt_mappa(), korhatar),
+        korhatar, mappa, kiegyenlito = self.korhatar_tiltas, self._yt_mappa(), self.kiegyenlito
+
+        def munka() -> Path:
+            ut = youtube.letoltes(szam.yt, mappa, korhatar)
+            if kiegyenlito:
+                kiegyenlito.mer_most(ut)
+            return ut
+
+        hatter.futtat(munka,
                       lambda ut: self._letoltve(szam, ut),
                       lambda e: self._letoltes_hiba(szam, e))
 

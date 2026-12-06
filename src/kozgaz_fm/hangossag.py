@@ -235,6 +235,20 @@ class Kiegyenlito(QObject):
             return 1.0
         return szorzo(erosites_db(*mert, cel=self.cel))
 
+    def mer_most(self, ut: Path | None) -> None:
+        if self._leallitva or not self.bekapcsolva or ut is None or not self.elerheto or self.tar.keres(ut) is not None:
+            return
+        try:
+            self.tar.beir(ut, *meres(ut))
+        except HangossagHiba as e:
+            naplo.info("Hangosság nem mérhető (%s): %s", ut.name, e)
+            return
+        try:
+            self.mert.emit(str(ut))
+            self.allapot_valtozott.emit()
+        except RuntimeError:
+            pass
+
     def kell(self, ut: Path | None, elore: bool = False) -> None:
         if self._leallitva or not self.bekapcsolva or ut is None or not self.elerheto:
             return

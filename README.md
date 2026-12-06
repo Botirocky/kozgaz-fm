@@ -116,6 +116,9 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.20.1
+- Volume levelling: a downloaded YouTube song is measured right after the download, so it already plays at the right loudness the first time (desktop and web).
+
 ### 1.20.0
 - Song progress: the Dashboard, the Music page and both web interfaces show the elapsed time, a progress bar and the length of the current song.
 - Main and next playlist: pick a "Then" playlist next to the main one. When the last song of the main playlist has played, the next playlist starts and becomes the main one. Without it the main playlist starts over, as before.

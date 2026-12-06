@@ -112,6 +112,32 @@ def test_kiegyenlito_sorrend_es_szorzo(tmp_path, monkeypatch):
     ke.leallit()
 
 
+def test_mer_most_lejatszas_elott_beirja(tmp_path, monkeypatch):
+    monkeypatch.setattr(hangossag, "ffmpeg_ut", lambda: "ffmpeg")
+    hivasok = []
+
+    def hamis(ut, *a, **k):
+        hivasok.append(ut.name)
+        if ut.name == "hibas.mp3":
+            raise hangossag.HangossagHiba("rossz")
+        return -8.0, 0.0
+
+    monkeypatch.setattr(hangossag, "meres", hamis)
+    ke = Kiegyenlito(tar=Tar(tmp_path / "tar.json"))
+    jo, hibas = tmp_path / "a.mp3", tmp_path / "hibas.mp3"
+    jo.write_bytes(b"a")
+    hibas.write_bytes(b"h")
+    ke.mer_most(jo)
+    ke.mer_most(jo)
+    ke.mer_most(hibas)
+    assert hivasok == ["a.mp3", "hibas.mp3"]
+    assert ke.szorzo(jo) == pytest.approx(szorzo(-8.0)) and ke.szorzo(hibas) == 1.0
+    ke.bekapcsolva = False
+    ke.mer_most(hibas)
+    assert len(hivasok) == 2
+    ke.leallit()
+
+
 def test_kiegyenlito_ffmpeg_nelkul_nem_sorol(tmp_path, monkeypatch):
     monkeypatch.setattr(hangossag, "ffmpeg_ut", lambda: None)
     ke = Kiegyenlito(tar=Tar(tmp_path / "tar.json"))

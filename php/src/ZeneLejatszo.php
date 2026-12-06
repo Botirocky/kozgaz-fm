@@ -588,7 +588,8 @@ final class ZeneLejatszo
             return;
         }
         $this->letoltesAlatt[$szam->yt] = true;
-        $this->hatter->futtat('letoltes', ['yt' => $szam->yt, 'mappa' => $this->ytMappa(), 'korhatar' => $this->korhatarTiltas],
+        $this->hatter->futtat('letoltes', ['yt' => $szam->yt, 'mappa' => $this->ytMappa(), 'korhatar' => $this->korhatarTiltas,
+            'meres' => $this->kiegyenlito->bekapcsolva],
             fn(?string $ut) => $this->letoltve($szam, (string)$ut),
             fn(string $hiba, string $kod = '') => $this->letoltesHiba($szam, $hiba, $kod), 'letoltes', 700);
     }

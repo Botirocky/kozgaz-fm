@@ -96,7 +96,15 @@ function feladat(string $nev, array $a): mixed
                 default => [],
             };
         case 'letoltes':
-            return YouTube::letoltes((string)$a['yt'], (string)$a['mappa'], (bool)$a['korhatar']);
+            $ut = YouTube::letoltes((string)$a['yt'], (string)$a['mappa'], (bool)$a['korhatar']);
+            if (($a['meres'] ?? false) && $ut !== null && Hangossag::keres($ut) === null) {
+                try {
+                    [$lufs, $csucs] = Hangossag::meres($ut);
+                    Hangossag::beir($ut, $lufs, $csucs);
+                } catch (Hiba) {
+                }
+            }
+            return $ut;
         case 'kert_mp3':
             $mappa = rtrim((string)$a['mappa'], '/');
             $nev = trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[<>:"\/\\\\|?*\x00-\x1f]/u', '', (string)$a['cim'])), ' .');
