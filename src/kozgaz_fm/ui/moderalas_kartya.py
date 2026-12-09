@@ -22,8 +22,8 @@ class ModeralasKartya(Kartya):
         super().__init__("Moderálás")
         self.v = v
         self.add(cimke("Ha valami mégsem való a folyosóra: a most szóló szám egy gombbal letiltható, a kért szám "
-                       "levehető a sorból, a visszaélő telefon vagy IP-cím pedig egy hétre kizárható. A letiltott számok "
-                       "minden forrásból kimaradnak, és nem kérhetők újra, amíg fel nem oldod a tiltást.",
+                       "levehető a sorból, a visszaélő telefon vagy IP-cím pedig egy hétre kizárható. A letiltott "
+                       "számok minden forrásból kimaradnak, és nem kérhetők újra, amíg fel nem oldod a tiltást.",
                        "halvany", sortores=True))
         self.most = gomb("A most szóló szám tiltása", "kuka", tipp="Azonnal a következő számra lép")
         self.most.clicked.connect(lambda: self._futtat(lambda: v.most_szolo_tiltasa("a programból")))

@@ -189,6 +189,7 @@ def test_ipv6_tiltas_a_64_es_tartomanyra_szol():
     assert ip_kulcs("2001:db8:1:2::5") == ip_kulcs("2001:db8:1:2:ffff::9")
     assert ip_kulcs("2001:db8:1:3::5") != ip_kulcs("2001:db8:1:2::5")
     assert ip_kulcs("szerver") == ""
+    assert ip_kulcs("::ffff:10.0.0.5") == ip_kulcs("10.0.0.5") != ip_kulcs("::ffff:10.0.0.6")
 
 
 def test_telefon_nyers_azonositoja_nem_tarolodik(v):

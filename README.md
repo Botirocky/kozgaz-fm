@@ -116,6 +116,10 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.22.1
+- Song requests: the request server writes far less to its database while students keep the page open, so a busy break does not run into the daily write limit.
+- IP block: an IPv4 address written in IPv6 form (`::ffff:…`) now blocks only that address, not every such address.
+
 ### 1.22.0
 - Song requests: by default 2 requests a day per phone, and a requested song must be between 1:20 and 5:00 long. The new minimum length can be set on the Song requests card and in the web panel. Machines still on the old defaults (3 a day, 7 minutes) switch to the new ones.
 - Voting: everyone can vote for a song in the queue once; a vote cannot be taken back and given again. The daily vote limit is gone.

@@ -62,6 +62,9 @@ final class Zenekeres
         if ($bin === false) {
             return '';
         }
+        if (strlen($bin) === 16 && str_starts_with($bin, str_repeat("\0", 10) . "\xff\xff")) {
+            $bin = substr($bin, 12);
+        }
         if (strlen($bin) === 16) {
             return 'ip:' . self::telefonKulcs(inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8)) . '/64');
         }

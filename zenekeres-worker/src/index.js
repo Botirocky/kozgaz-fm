@@ -84,8 +84,8 @@ function youtubeEllenoriz(szoveg) {
 }
 
 function ipTartomany(ip) {
-  if (!ip.includes(":")) {
-    return ip;
+  if (!ip.includes(":") || ip.includes(".")) {
+    return ip.slice(ip.lastIndexOf(":") + 1);
   }
   const [eleje, vege = ""] = ip.toLowerCase().split("::");
   const a = eleje ? eleje.split(":") : [];
@@ -99,13 +99,16 @@ async function eszkozFeloldas(db, fejlec, ujj, ip) {
   if (/^[0-9a-f]{64}$/.test(ujj) && ip) {
     kulcsok.push(await sha256(`ujj:${ujj}|${ipTartomany(ip)}`));
   }
-  const talalt = await db.prepare(`SELECT kulcs, eszkoz FROM eszkoz_alias WHERE kulcs IN (${kulcsok.map(() => "?").join(",")})`)
+  const talalt = await db.prepare(`SELECT kulcs, eszkoz, ido FROM eszkoz_alias WHERE kulcs IN (${kulcsok.map(() => "?").join(",")})`)
     .bind(...kulcsok).all();
-  const terkep = new Map(talalt.results.map((r) => [r.kulcs, r.eszkoz]));
-  const eszkoz = kulcsok.map((k) => terkep.get(k)).find(Boolean) || kulcsok[0];
+  const terkep = new Map(talalt.results.map((r) => [r.kulcs, r]));
+  const eszkoz = kulcsok.map((k) => terkep.get(k)?.eszkoz).find(Boolean) || kulcsok[0];
   const t = most();
-  await db.batch(kulcsok.map((k) => db.prepare(`INSERT INTO eszkoz_alias (kulcs, eszkoz, ido) VALUES (?, ?, ?)
-    ON CONFLICT(kulcs) DO UPDATE SET ido = excluded.ido`).bind(k, eszkoz, t)));
+  const irando = kulcsok.filter((k) => !terkep.has(k) || Number(terkep.get(k).ido) < t - 86400);
+  if (irando.length) {
+    await db.batch(irando.map((k) => db.prepare(`INSERT INTO eszkoz_alias (kulcs, eszkoz, ido) VALUES (?, ?, ?)
+      ON CONFLICT(kulcs) DO UPDATE SET ido = excluded.ido`).bind(k, eszkoz, t)));
+  }
   return eszkoz;
 }
 

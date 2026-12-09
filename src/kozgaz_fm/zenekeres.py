@@ -75,6 +75,8 @@ def ip_kulcs(ip: str) -> str:
         cim = ipaddress.ip_address(ip.strip())
     except ValueError:
         return ""
+    if cim.version == 6 and cim.ipv4_mapped:
+        cim = cim.ipv4_mapped
     if cim.version == 6:
         return "ip:" + telefon_kulcs(str(ipaddress.ip_network(f"{cim}/64", strict=False)))
     return "ip:" + telefon_kulcs(str(cim))

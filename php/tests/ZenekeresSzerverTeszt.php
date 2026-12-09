@@ -89,6 +89,8 @@ function teszt_ip_kulcs_ipv6_tartomany(): void
     egyezik(Zenekeres::ipKulcs('2001:db8:1:2::5'), Zenekeres::ipKulcs('2001:db8:1:2:ffff::9'));
     igaz(Zenekeres::ipKulcs('2001:db8:1:3::5') !== Zenekeres::ipKulcs('2001:db8:1:2::5'));
     egyezik('', Zenekeres::ipKulcs('szerver'));
+    egyezik(Zenekeres::ipKulcs('10.0.0.5'), Zenekeres::ipKulcs('::ffff:10.0.0.5'));
+    igaz(Zenekeres::ipKulcs('::ffff:10.0.0.6') !== Zenekeres::ipKulcs('::ffff:10.0.0.5'));
     igaz(str_starts_with(Zenekeres::ipKulcs('10.0.0.5'), 'ip:'));
 }
 
