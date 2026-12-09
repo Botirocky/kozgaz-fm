@@ -32,7 +32,7 @@ final class Ertesito
         if (!is_array($r) || !in_array($r['scheme'] ?? '', ['http', 'https'], true) || empty($r['host'])) {
             throw new Hiba('Az ntfy-cím http:// vagy https:// kezdetű legyen, pl. https://ntfy.sh/kozgaz-fm-xyz');
         }
-        $ut = array_values(array_filter(explode('/', $r['path'] ?? ''), 'strlen'));
+        $ut = array_values(array_filter(explode('/', $r['path'] ?? ''), static fn(string $s) => $s !== ''));
         $tema = end($ut);
         if (!$ut || !preg_match('/^[-_A-Za-z0-9]{1,64}$/', (string)$tema)) {
             throw new Hiba('Az ntfy-cím végén a téma (topic) neve legyen: betű, szám, - vagy _.');

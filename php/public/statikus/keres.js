@@ -47,7 +47,7 @@ function rajzol(a) {
   }
 }
 async function frissit() {
-  try { rajzol(await keres('GET')); } catch (_) { }
+  try { rajzol(await keres('GET')); } catch { }
 }
 $('#urlap').addEventListener('submit', async (e) => {
   e.preventDefault();

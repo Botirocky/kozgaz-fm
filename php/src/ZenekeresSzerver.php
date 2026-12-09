@@ -79,7 +79,7 @@ final class ZenekeresSzerver
         $ma = date('Y-m-d');
         return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'napi' => $b['zenekeres_napi'],
             'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'],
-            'tiltott_telefonok' => array_values(array_column(array_filter($b['tiltott_telefonok'], static fn($t) => $t['ig'] >= $ma), 'kulcs'))];
+            'tiltott_telefonok' => array_column(array_filter($b['tiltott_telefonok'], static fn($t) => $t['ig'] >= $ma), 'kulcs')];
     }
 
     private function helyek(): array

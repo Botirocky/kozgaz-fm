@@ -10,7 +10,6 @@ final class Mpv
     private $csatlakozas = null;
     private string $puffer = '';
     private int $keresSzam = 0;
-    private array $esemenyek = [];
     private float $hangeroErtek = -1;
     public float $pozicio = 0.0;
     public float $hossz = 0.0;

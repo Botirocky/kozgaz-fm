@@ -233,7 +233,7 @@ final class ZeneSzinkron
                     break;
                 }
                 if ($darab === '') {
-                    if (stream_get_meta_data($be)['timed_out'] ?? false) {
+                    if (stream_get_meta_data($be)['timed_out']) {
                         break;
                     }
                     continue;

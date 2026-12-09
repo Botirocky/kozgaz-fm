@@ -97,7 +97,7 @@ function feladat(string $nev, array $a): mixed
             };
         case 'letoltes':
             $ut = YouTube::letoltes((string)$a['yt'], (string)$a['mappa'], (bool)$a['korhatar']);
-            if (($a['meres'] ?? false) && $ut !== null && Hangossag::keres($ut) === null) {
+            if (($a['meres'] ?? false) && Hangossag::keres($ut) === null) {
                 try {
                     [$lufs, $csucs] = Hangossag::meres($ut);
                     Hangossag::beir($ut, $lufs, $csucs);

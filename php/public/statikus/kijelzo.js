@@ -38,7 +38,7 @@ async function frissit() {
       if (qr) $('#qr-kep').src = `/api/v1/qr?szoveg=${encodeURIComponent(qr)}`;
     }
     rajzol();
-  } catch (_) { }
+  } catch { }
 }
 document.addEventListener('dblclick', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
 document.addEventListener('keydown', (e) => { if (e.key === 'F11') { e.preventDefault(); document.documentElement.requestFullscreen(); } });

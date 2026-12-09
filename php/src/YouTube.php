@@ -195,7 +195,7 @@ final class YouTube
 
     private static function szavak(string $szoveg): array
     {
-        return array_values(array_filter(preg_split('/[^a-z0-9]+/', Szuro::egyszerusit($szoveg)) ?: [], 'strlen'));
+        return array_values(array_filter(preg_split('/[^a-z0-9]+/', Szuro::egyszerusit($szoveg)) ?: [], static fn(string $s) => $s !== ''));
     }
 
     public static function kertFajlnev(string $cim): string

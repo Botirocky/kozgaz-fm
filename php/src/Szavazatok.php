@@ -10,7 +10,7 @@ final class Szavazatok
 
     public function szavaztam(string $eszkoz): array
     {
-        return array_values(array_map('strval', array_keys(array_filter($this->leadott, static fn(array $e) => isset($e[$eszkoz])))));
+        return array_map('strval', array_keys(array_filter($this->leadott, static fn(array $e) => isset($e[$eszkoz]))));
     }
 
     public function szavaz(string $azon, string $eszkoz, Zenekeres $keresek): bool

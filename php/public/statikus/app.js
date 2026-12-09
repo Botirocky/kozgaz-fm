@@ -51,7 +51,7 @@ async function api(metodus, url, torzs, { csendes = false, pinUtan = true } = {}
   let valasz;
   try {
     valasz = await fetch(url, opciok);
-  } catch (e) {
+  } catch {
     const h = new Error('A szerver nem érhető el.');
     if (!csendes) uzenet(h.message, 'hiba');
     throw h;
@@ -82,7 +82,7 @@ function modal(cim, tartalom, gombok = [], { szeles = false } = {}) {
       el('div', { class: 'gombsor' }, gombok.map(([felirat, ertek, osztaly]) =>
         el('button', { class: `gomb ${osztaly || ''}`, text: felirat, onclick: async () => {
           if (typeof ertek === 'function') {
-            try { const e = await ertek(); if (e !== false) bezar(e); } catch (_) { }
+            try { const e = await ertek(); if (e !== false) bezar(e); } catch { }
           } else bezar(ertek);
         } }))));
     hatter.append(doboz);
@@ -174,7 +174,7 @@ async function allapotFrissit() {
     allapotsorFrissit(a);
     fejlecFrissit();
     if (oldal?.frissit) oldal.frissit(a);
-  } catch (_) { }
+  } catch { }
 }
 
 async function muvelet(metodus, url, torzs, siker) {
@@ -288,7 +288,7 @@ function beallitasKartya(cim, kulcsok, epit, { leiras, utana } = {}) {
         uzenet('Mentve.', 'siker');
         rajzol();
         utana?.();
-      } catch (_) {
+      } catch {
         mentes.disabled = false;
       }
     });
@@ -842,7 +842,7 @@ const Zene = {
         try {
           const lista = await api('GET', '/api/v1/spotify/eszkozok');
           eszkozDoboz.replaceChildren(valaszto(p, 'spotify_eszkoz', 'Lejátszó eszköz', [['', 'Az éppen aktív'], ...lista.map((e) => [e.name, `${e.name} (${e.type})`])], valt));
-        } catch (_) { }
+        } catch { }
       };
       return el('div', { id: 'spotify' }, el('p', { class: 'halvany', text: 'A Spotify-forrás egy Spotify-alkalmazást vezérel (pl. a hangosító gépen fut). Premium-előfizetés kell.' }),
         szoveg(p, 'spotify_client_id', 'Client ID', { valt, sugo: 'Átirányítási cím (Redirect URI) a Spotify-alkalmazásnál: http://127.0.0.1:8898/callback' }),
@@ -1100,7 +1100,7 @@ const Beallitasok = {
           el('button', { class: 'gomb kicsi', text: '▶ Próbahang ebben a zónában (mentés után)', onclick: () => api('POST', '/api/v1/zona-proba', { index: i }) })),
       }), { leiras: 'Több hangkimenet (pl. folyosó, udvar, tanári): zónánként kapcsolható csengő, zene és bemondás. Üres lista esetén minden a fenti kimenetre megy.' }),
       el('div', { class: 'racs' },
-        beallitasKartya('Tartalékgép', ['tartalek_mod', 'tartalek_cim', 'tartalek_kulcs'], (p, valt, rajzol) => el('div', {},
+        beallitasKartya('Tartalékgép', ['tartalek_mod', 'tartalek_cim', 'tartalek_kulcs'], (p, valt) => el('div', {},
           valaszto(p, 'tartalek_mod', 'Szerep', [['', 'Kikapcsolva'], ['fo', 'Ez a fő gép'], ['tartalek', 'Ez a tartalék gép']], valt),
           szoveg(p, 'tartalek_cim', 'A másik gép címe', { hely: '192.168.1.20:8080', valt }),
           (() => {
@@ -1196,7 +1196,7 @@ async function indul() {
   if (OLDAL.vedett && OLDAL.pin && !OLDAL.feloldva) {
     try {
       await pinKeres();
-    } catch (_) {
+    } catch {
       main.replaceChildren(kartya('Zárolva', el('p', { text: 'Ez az oldal PIN-kóddal védett.' }), el('button', { class: 'gomb fo', text: 'Feloldás', onclick: () => location.reload() })));
       oldal = null;
       return;
