@@ -14,7 +14,6 @@ from kozgaz_fm.szuro import KORHATAR, Szuro
 MAX_SZOVEG = 150
 MAX_NEV = 30
 MAX_VARAKOZO = 40
-NAPI_SZAVAZAT = 5
 IP_ORANKENT = 20
 AUTO_MAX_SOR = 10
 TELEFON_TILTAS_NAP = 7
@@ -65,6 +64,10 @@ class Keres:
 
 def telefon_kulcs(eszkoz: str) -> str:
     return hashlib.sha256(eszkoz.encode()).hexdigest()[:32]
+
+
+def ido_szoveg(mp: int) -> str:
+    return f"{mp // 60}:{mp % 60:02d}"
 
 
 def ip_kulcs(ip: str) -> str:
@@ -165,7 +168,7 @@ class Keresek:
 
     def talalat(self, azon: str, yt: str, cim: str, hossz: int, max_perc: int, tiltott: list[str],
                 korhatar: int = 0, szuro: Szuro | None = None, korhatar_tiltas: bool = True,
-                tragar_szoveg: bool = False, tiltott_szam: bool = False) -> Keres:
+                tragar_szoveg: bool = False, tiltott_szam: bool = False, min_mp: int = 0) -> Keres:
         k = self.keres(azon)
         if k.allapot != "kereses":
             return k
@@ -180,6 +183,8 @@ class Keresek:
             self._elutasit(k, "A szám szövege túl trágár a szünetzenéhez.")
         elif hossz <= 0:
             self._elutasit(k, "Élő adás vagy ismeretlen hosszú videó nem kérhető.")
+        elif hossz < min_mp:
+            self._elutasit(k, f"Túl rövid (legalább {ido_szoveg(min_mp)} hosszú lehet).")
         elif hossz > max_perc * 60:
             self._elutasit(k, f"Túl hosszú (legfeljebb {max_perc} perc lehet), és nincs rövidebb rádiós "
                               "változata (radio edit).")
@@ -233,44 +238,20 @@ class Keresek:
 
 
 class Szavazatok:
-    def __init__(self, ido: Callable[[], datetime] = datetime.now) -> None:
-        self._ido = ido
-        self.leadott: dict[str, dict[str, str]] = {}
-        self.napi: dict[str, tuple[str, int]] = {}
-
-    def _ma(self) -> str:
-        return self._ido().date().isoformat()
-
-    def mai(self, eszkoz: str) -> int:
-        nap, db = self.napi.get(eszkoz, ("", 0))
-        return db if nap == self._ma() else 0
-
-    def _szamol(self, eszkoz: str, valtozas: int) -> None:
-        self.napi = {e: n for e, n in self.napi.items() if n[0] == self._ma()}
-        self.napi[eszkoz] = (self._ma(), max(0, self.mai(eszkoz) + valtozas))
-
-    def maradek(self, eszkoz: str) -> int:
-        return max(0, NAPI_SZAVAZAT - self.mai(eszkoz))
+    def __init__(self) -> None:
+        self.leadott: dict[str, set[str]] = {}
 
     def szavaztam(self, eszkoz: str) -> list[str]:
         return [azon for azon, e in self.leadott.items() if eszkoz in e]
 
-    def valt(self, azon: str, eszkoz: str, keresek: Keresek) -> bool:
+    def szavaz(self, azon: str, eszkoz: str, keresek: Keresek) -> bool:
         try:
             k = keresek.keres(azon)
         except KeresHiba:
             return False
-        if k.allapot != "elfogadva" or k.eszkoz == eszkoz:
+        if k.allapot != "elfogadva" or k.eszkoz == eszkoz or eszkoz in self.leadott.get(azon, set()):
             return False
-        e = self.leadott.setdefault(azon, {})
-        if eszkoz in e:
-            if e.pop(eszkoz) == self._ma():
-                self._szamol(eszkoz, -1)
-            return True
-        if self.maradek(eszkoz) <= 0:
-            return False
-        e[eszkoz] = self._ma()
-        self._szamol(eszkoz, 1)
+        self.leadott.setdefault(azon, set()).add(eszkoz)
         return True
 
     def szamok(self) -> dict[str, int]:

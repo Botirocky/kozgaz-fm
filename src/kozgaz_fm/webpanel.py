@@ -712,7 +712,7 @@ class WebMuveletek(_Fosszal):
         b = self.v.b
         return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
                 "maradek": self.v.keresek.maradek(eszkoz, b.zenekeres_napi), "max_perc": b.zenekeres_max_perc,
-                "tiltva": self.v.telefon_tiltott(eszkoz),
+                "min_mp": b.zenekeres_min_mp, "tiltva": self.v.telefon_tiltott(eszkoz),
                 "sajat": [k.nyilvanos() for k in self.v.keresek.sajat(eszkoz)]}
 
     def zenekeres_kuldes(self, adat: dict, ip: str, eszkoz: str) -> dict:

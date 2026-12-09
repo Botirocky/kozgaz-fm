@@ -6,6 +6,11 @@ let uzenetIdozito = null;
 let idozito = null;
 let autoMod = false;
 
+const ido = (mp) => `${Math.floor(mp / 60)}:${String(mp % 60).padStart(2, "0")}`;
+const hosszSzabaly = (a) => (a.min_mp
+  ? `${ido(a.min_mp)} és ${a.max_perc}:00 perc közötti szám kérhető.`
+  : `Legfeljebb ${a.max_perc} perces szám kérhető.`);
+
 async function keres(metodus, adat) {
   const opciok = { method: metodus, headers: { "X-Kozgaz-FM": "1" }, credentials: "same-origin", cache: "no-store" };
   if (adat !== undefined) {
@@ -41,7 +46,7 @@ function megjelenit(a) {
   $("kikapcsolva").hidden = a.aktiv;
   $("urlap").hidden = !a.aktiv;
   $("maradek").textContent = a.maradek
-    ? `Ma még ${a.maradek} számot kérhetsz. Legfeljebb ${a.max_perc} perces szám kérhető.`
+    ? `Ma még ${a.maradek} számot kérhetsz. ${hosszSzabaly(a)}`
     : "Mára elfogytak a kéréseid, holnap újra kérhetsz.";
   if (a.tiltva) $("maradek").textContent = "Erről a telefonról most nem kérhetsz számot.";
   $("urlap").querySelector("button").disabled = !a.maradek || a.tiltva;

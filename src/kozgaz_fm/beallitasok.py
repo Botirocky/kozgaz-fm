@@ -180,8 +180,9 @@ class Beallitasok:
     web_jelszo: str = ""
     zenekeres: bool = False
     zenekeres_auto: bool = True
-    zenekeres_napi: int = 3
-    zenekeres_max_perc: int = 7
+    zenekeres_napi: int = 2
+    zenekeres_max_perc: int = 5
+    zenekeres_min_mp: int = 80
     zenekeres_tiltott: list[str] = field(default_factory=list)
     zenekeres_szerver: str = ""
     zenekeres_szerver_kulcs: str = ""
@@ -234,7 +235,7 @@ class Beallitasok:
         for jelolt in (ut, ut.with_suffix(".bak")):
             try:
                 adat = json.loads(jelolt.read_text(encoding="utf-8"))
-                return _regi_hangok(_riado_vissza(_ebbol(cls, adat), adat))
+                return _regi_hangok(_zenekeres_alap(_riado_vissza(_ebbol(cls, adat), adat), adat))
             except FileNotFoundError:
                 continue
             except (json.JSONDecodeError, TypeError, ValueError) as hiba:
@@ -245,6 +246,15 @@ class Beallitasok:
 def _riado_vissza(b: "Beallitasok", adat: dict) -> "Beallitasok":
     if isinstance(adat, dict) and "hang_riasztas" not in adat and "riasztas" not in b.ertesites_esemenyek:
         b.ertesites_esemenyek.append("riasztas")
+    return b
+
+
+def _zenekeres_alap(b: "Beallitasok", adat: dict) -> "Beallitasok":
+    if isinstance(adat, dict) and "zenekeres_min_mp" not in adat:
+        if b.zenekeres_napi == 3:
+            b.zenekeres_napi = 2
+        if b.zenekeres_max_perc == 7:
+            b.zenekeres_max_perc = 5
     return b
 
 

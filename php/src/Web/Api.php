@@ -695,7 +695,7 @@ final class Api
         $d = Allapot::demon();
         $szol = $d['zene']['szol'] ?? false;
         return ['aktiv' => $b['zenekeres'] && ($d['el'] ?? false), 'cim' => $b['kijelzo_cim'],
-            'maradek' => $k->maradek($eszkoz, $b['zenekeres_napi']), 'napi' => $b['zenekeres_napi'], 'max_perc' => $b['zenekeres_max_perc'],
+            'maradek' => $k->maradek($eszkoz, $b['zenekeres_napi']), 'napi' => $b['zenekeres_napi'], 'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'],
             'auto' => $b['zenekeres_auto'], 'tiltva' => Allapot::telefonTiltott($b, $eszkoz),
             'most' => $szol ? (string)($d['zene']['cim'] ?? '') : '',
             'keresek' => array_map([Zenekeres::class, 'nyilvanos'], $k->sajat($eszkoz))];

@@ -171,7 +171,7 @@ final class Ellenor
             'jelzo_perc' => [0, 15, 'Jelzőcsengő'], 'csengo_hangero' => [0, 100, 'Csengő hangereje'], 'zene_hangero' => [0, 100, 'Zene hangereje'],
             'zene_min_szunet' => [0, 60, 'Legrövidebb zenés szünet'], 'zene_kesleltetes' => [0, 600, 'Zene késleltetése'],
             'zene_leall_elotte' => [0, 600, 'Zene leállása'], 'elhalkitas' => [0, 15, 'Elhalkítás'], 'atusztatas' => [0, 12, 'Átúsztatás'],
-            'zenekeres_napi' => [1, 50, 'Napi kérés'], 'zenekeres_max_perc' => [1, 60, 'Leghosszabb kért szám'],
+            'zenekeres_napi' => [1, 50, 'Napi kérés'], 'zenekeres_max_perc' => [1, 60, 'Leghosszabb kért szám'], 'zenekeres_min_mp' => [0, 600, 'Legrövidebb kért szám'],
             'admin_zar_perc' => [1, 240, 'Automatikus zárolás'], 'smtp_port' => [1, 65535, 'SMTP-port'], 'web_port' => [1, 65535, 'Port'],
         ];
         foreach ($tartomanyok as $m => [$min, $max, $hol]) {

@@ -869,7 +869,7 @@ final class Vezerlo
             $tragar = Dalszoveg::tragar($szoveg, $this->b['szuro_erzekenyseg']);
             $k = $this->keresek->talalat($azon, $talalat['yt'], $talalat['cim'], $talalat['hossz'], $this->b['zenekeres_max_perc'],
                 $this->b['zenekeres_tiltott'], $talalat['korhatar'], $this->szuro, $this->b['szuro_korhataros'], $tragar,
-                $this->zene->tiltottE($talalat['yt'], $talalat['cim']));
+                $this->zene->tiltottE($talalat['yt'], $talalat['cim']), (int)$this->b['zenekeres_min_mp']);
             if ($tragar) {
                 $this->log("Zenekérés elutasítva, trágár szöveg: {$talalat['cim']} (" . Szuro::ertekelesSzoveg($szoveg['ertekeles']) . ')');
             }

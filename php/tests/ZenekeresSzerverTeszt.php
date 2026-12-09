@@ -35,7 +35,7 @@ function teszt_zenekeres_szerver_szavazas_a_gepen(): void
     $z->szamok[] = new Szam('Abba', null, 'yt2', true, true);
     $v = (new ReflectionClass(Vezerlo::class))->newInstanceWithoutConstructor();
     $v->zene = $z;
-    $v->b = ['zenekeres' => true, 'zenekeres_auto' => true, 'kijelzo_cim' => 'Közgáz FM', 'zenekeres_napi' => 3,
+    $v->b = ['zenekeres' => true, 'zenekeres_auto' => true, 'kijelzo_cim' => 'Közgáz FM', 'zenekeres_napi' => 3, 'zenekeres_min_mp' => 80, 'szuro_dalszoveg' => true, 'szuro_korhataros' => true,
         'zenekeres_max_perc' => 7, 'tiltott_telefonok' => []];
     $v->keresek = new Zenekeres();
     $ma = date('Y-m-d') . 'T10:00:00+01:00';
@@ -49,12 +49,12 @@ function teszt_zenekeres_szerver_szavazas_a_gepen(): void
         ['id' => 3, 'azon' => 'nincs', 'eszkoz' => 's1'], ['id' => 4, 'azon' => 'a2', 'eszkoz' => 's2'],
         ['id' => 5, 'azon' => 'a2', 'eszkoz' => 's1'], ['id' => 6, 'azon' => 'a2', 'eszkoz' => 's1']];
     (new ReflectionMethod($sz, 'kesz'))->invoke($sz, ['uj' => [], 'szavazatok_uj' => $esemenyek], []);
-    egyezik(['a1' => 1, 'a2' => 1], $sz->szavazatok->szamok());
+    egyezik(['a1' => 1, 'a2' => 2], $sz->szavazatok->szamok());
     egyezik(6, (new ReflectionProperty($sz, 'nyugta'))->getValue($sz));
     $ny = (new ReflectionMethod($sz, 'nyilvanos'))->invoke($sz);
-    egyezik(['a1'], $ny['eszkozok']->s1['szavaztam']);
-    egyezik(4, $ny['eszkozok']->s1['szavazat_maradek']);
+    egyezik(['a1', 'a2'], $ny['eszkozok']->s1['szavaztam']);
     egyezik(2, $ny['eszkozok']->e1['maradek']);
+    igaz(!isset($ny['eszkozok']->s1['szavazat_maradek']));
     $kuldendo = new ReflectionMethod($sz, 'kuldendo');
     $nyJson = json_encode($ny, JSON_UNESCAPED_UNICODE);
     $adat = $kuldendo->invoke($sz, [], $nyJson);
@@ -64,21 +64,24 @@ function teszt_zenekeres_szerver_szavazas_a_gepen(): void
     igaz(!isset($kuldendo->invoke($sz, [], $nyJson)['nyilvanos']));
 }
 
-function teszt_lejatszott_szam_szavazata_nem_jar_vissza(): void
+function teszt_egy_szamra_egyszer_szavazhat(): void
 {
     $k = new Zenekeres();
-    $ma = date('Y-m-d') . 'T10:00:00+01:00';
-    for ($i = 0; $i < 6; $i++) {
-        $k->lista[] = ['azon' => "a{$i}", 'szoveg' => 'x', 'cim' => 'x', 'allapot' => 'elfogadva', 'ok' => '', 'ido' => $ma, 'yt' => "y{$i}", 'eszkoz' => "k{$i}"];
-    }
+    $k->lista[] = ['azon' => 'a0', 'szoveg' => 'x', 'cim' => 'x', 'allapot' => 'elfogadva', 'ok' => '', 'ido' => date('c'), 'yt' => 'y0', 'eszkoz' => 'k0'];
     $sz = new Szavazatok();
-    for ($i = 0; $i < 5; $i++) {
-        igaz($sz->valt("a{$i}", 's', $k));
-        $k->lista[$i]['allapot'] = 'szol';
-    }
-    $sz->takarit($k);
-    egyezik(0, $sz->maradek('s'));
-    igaz(!$sz->valt('a5', 's', $k));
+    igaz($sz->szavaz('a0', 's', $k));
+    igaz(!$sz->szavaz('a0', 's', $k));
+    igaz(!$sz->szavaz('a0', 'k0', $k));
+    egyezik(['a0' => 1], $sz->szamok());
+}
+
+function teszt_tul_rovid_szam(): void
+{
+    $k = new Zenekeres();
+    $r = $k->uj('Rövid', '', 'e', 'ip', 3, []);
+    $eredmeny = $k->talalat($r['azon'], 'yt', 'Intro', 79, 5, [], 0, null, true, false, false, 80);
+    egyezik('elutasitva', $eredmeny['allapot']);
+    igaz(str_contains($eredmeny['ok'], '1:20'));
 }
 
 function teszt_ip_kulcs_ipv6_tartomany(): void

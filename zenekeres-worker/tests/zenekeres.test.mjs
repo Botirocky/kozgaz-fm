@@ -22,7 +22,7 @@ async function gepKor(beallitasok = {}, allapotok = [], kulcs = KULCS, extra = {
   const r = await fetch(`${CIM}/api/gep`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Kozgaz-FM-Kulcs": kulcs },
-    body: JSON.stringify({ beallitasok: { aktiv: true, auto: true, cim: "Közgáz FM", napi: 3, max_perc: 7, ...beallitasok }, allapotok, verzio: "teszt", ...extra }),
+    body: JSON.stringify({ beallitasok: { aktiv: true, auto: true, cim: "Közgáz FM", napi: 3, max_perc: 7, min_mp: 80, ...beallitasok }, allapotok, verzio: "teszt", ...extra }),
   });
   return { statusz: r.status, test: await r.json() };
 }
@@ -119,7 +119,7 @@ test("rádió elérhető", async () => {
   assert.equal(r.data.verzio, "teszt");
 });
 
-test("szavazás: a Worker továbbítja, a gép közli az eredményt", async () => {
+test("szavazás: számonként egyszer, nem vonható vissza", async () => {
   await gepKor();
   const kero = ujEszkoz();
   const azon = (await diak(kero, "POST", { szoveg: "Szavazós szám", nev: "" })).test.data.sajat[0].azon;
@@ -128,24 +128,23 @@ test("szavazás: a Worker továbbítja, a gép közli az eredményt", async () =
   assert.equal((await diak(szavazo, "POST", { szavaz: azon })).test.error.code, "not_votable");
   const sor = [{ azon, cim: "Szavazós – szám", hely: 1, szavazat: 0 }];
   await gepKor({}, [{ azon, allapot: "elfogadva", allapot_nev: "Elfogadva", cim: "Szavazós – szám", ok: "", hely: 1 }], KULCS,
-    { nyilvanos: { aktiv: true, napi: 3, szavazat_napi: 2, sor, eszkozok: {} } });
+    { nyilvanos: { aktiv: true, napi: 2, max_perc: 5, min_mp: 80, sor, eszkozok: {} } });
   assert.equal((await diak(kero, "POST", { szavaz: azon })).test.error.code, "own_request");
   const lista = (await diak(szavazo)).test.data;
   assert.deepEqual(lista.sor.map((k) => [k.cim, k.szavazat, k.szavaztam, k.sajat]), [["Szavazós – szám", 0, false, false]]);
-  assert.equal(lista.szavazat_maradek, 2);
+  assert.deepEqual([lista.napi, lista.max_perc, lista.min_mp], [2, 5, 80]);
   const utana = (await diak(szavazo, "POST", { szavaz: azon })).test.data;
-  assert.deepEqual([utana.sor[0].szavazat, utana.sor[0].szavaztam, utana.szavazat_maradek], [1, true, 1]);
+  assert.deepEqual([utana.sor[0].szavazat, utana.sor[0].szavaztam], [1, true]);
+  assert.equal((await diak(szavazo, "POST", { szavaz: azon })).test.error.code, "already_voted");
   const kor = (await gepKor()).test.data;
-  const esemeny = kor.szavazatok_uj.find((s) => s.azon === azon);
-  assert.equal(esemeny.eszkoz, await eszkozHash(szavazo));
+  assert.equal(kor.szavazatok_uj.filter((s) => s.azon === azon).length, 1);
   const h = await eszkozHash(szavazo);
   await gepKor({}, [], KULCS, { szavazat_nyugta: Math.max(...kor.szavazatok_uj.map((s) => s.id)),
-    nyilvanos: { aktiv: true, napi: 3, szavazat_napi: 2, sor: [{ ...sor[0], szavazat: 1 }], eszkozok: { [h]: { szavazat_maradek: 1, szavaztam: [azon] } } } });
+    nyilvanos: { aktiv: true, napi: 2, sor: [{ ...sor[0], szavazat: 1 }], eszkozok: { [h]: { szavaztam: [azon] } } } });
   assert.equal((await gepKor()).test.data.szavazatok_uj.length, 0);
   const vegleges = (await diak(szavazo)).test.data;
-  assert.deepEqual([vegleges.sor[0].szavazat, vegleges.sor[0].szavaztam, vegleges.szavazat_maradek], [1, true, 1]);
-  const vissza = (await diak(szavazo, "POST", { szavaz: azon })).test.data;
-  assert.deepEqual([vissza.sor[0].szavazat, vissza.sor[0].szavaztam, vissza.szavazat_maradek], [0, false, 2]);
+  assert.deepEqual([vegleges.sor[0].szavazat, vegleges.sor[0].szavaztam], [1, true]);
+  assert.equal((await diak(szavazo, "POST", { szavaz: azon })).test.error.code, "already_voted");
 });
 
 test("új localStorage-azonosító ugyanazzal az ujjlenyomattal és IP-vel ugyanaz az eszköz", async () => {

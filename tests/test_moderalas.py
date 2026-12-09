@@ -301,3 +301,15 @@ def test_api_szam_tiltas_es_hibak(api, v):
     assert p.kezel("DELETE", "/api/v1/zene/tiltas", f, b"{}", "ip").statusz == 422
     assert p.kezel("DELETE", "/api/v1/zene/tiltas", f, b'{"azon": "nincs"}', "ip").statusz == 404
     assert p.kezel("POST", "/api/v1/zenekeres/levetel", f, b'{"azon": 5}', "ip").statusz == 422
+
+
+def test_regi_alapertekek_frissulnek(tmp_path: Path):
+    ut = tmp_path / "b.json"
+    ut.write_text(json.dumps({"zenekeres_napi": 3, "zenekeres_max_perc": 7}), encoding="utf-8")
+    b = Beallitasok.betoltes(ut)
+    assert (b.zenekeres_napi, b.zenekeres_max_perc, b.zenekeres_min_mp) == (2, 5, 80)
+    ut.write_text(json.dumps({"zenekeres_napi": 4, "zenekeres_max_perc": 7}), encoding="utf-8")
+    assert Beallitasok.betoltes(ut).zenekeres_napi == 4
+    ut.write_text(json.dumps({"zenekeres_napi": 3, "zenekeres_max_perc": 7, "zenekeres_min_mp": 0}), encoding="utf-8")
+    b = Beallitasok.betoltes(ut)
+    assert (b.zenekeres_napi, b.zenekeres_max_perc, b.zenekeres_min_mp) == (3, 7, 0)

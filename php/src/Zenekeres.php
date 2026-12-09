@@ -190,7 +190,8 @@ final class Zenekeres
     }
 
     public function talalat(string $azon, string $yt, string $cim, int $hossz, int $maxPerc, array $tiltott, int $korhatar = 0,
-                            ?Szuro $szuro = null, bool $korhatarTiltas = true, bool $tragarSzoveg = false, bool $tiltottSzam = false): array
+                            ?Szuro $szuro = null, bool $korhatarTiltas = true, bool $tragarSzoveg = false, bool $tiltottSzam = false,
+                            int $minMp = 0): array
     {
         $k = &$this->keres($azon);
         if ($k['allapot'] !== 'kereses') {
@@ -213,6 +214,7 @@ final class Zenekeres
             self::tiltottE($cim, $tiltott) || ($szuro && $szuro->talalat($cim) !== null) => 'A szám nem engedélyezett.',
             $tragarSzoveg => 'A szám szövege túl trágár a szünetzenéhez.',
             $hossz <= 0 => 'Élő adás vagy ismeretlen hosszú videó nem kérhető.',
+            $hossz < $minMp => 'Túl rövid (legalább ' . intdiv($minMp, 60) . ':' . sprintf('%02d', $minMp % 60) . ' hosszú lehet).',
             $hossz > $maxPerc * 60 => "Túl hosszú (legfeljebb {$maxPerc} perc lehet), és nincs rövidebb rádiós változata (radio edit).",
             $masik(['varakozik', 'elfogadva']) => 'Ezt a számot már kérték, hamarosan szólhat.',
             $masik(['szol']) => 'Ez a szám nemrég már szólt.',

@@ -78,7 +78,7 @@ final class ZenekeresSzerver
         $b = $this->v->b;
         $ma = date('Y-m-d');
         return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'napi' => $b['zenekeres_napi'],
-            'max_perc' => $b['zenekeres_max_perc'],
+            'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'],
             'tiltott_telefonok' => array_values(array_column(array_filter($b['tiltott_telefonok'], static fn($t) => $t['ig'] >= $ma), 'kulcs'))];
     }
 
@@ -109,17 +109,16 @@ final class ZenekeresSzerver
         foreach ($this->szavazatok->leadott as $e) {
             $eszkozok += array_fill_keys(array_map('strval', array_keys($e)), true);
         }
-        $eszkozok += array_fill_keys(array_map('strval', array_keys($this->szavazatok->napi)), true);
         ksort($eszkozok, SORT_STRING);
         $adat = [];
         foreach (array_keys($eszkozok) as $e) {
             $e = (string)$e;
             $adat[$e] = ['maradek' => $this->v->keresek->maradek($e, (int)$b['zenekeres_napi']), 'szavaztam' => $this->szavazatok->szavaztam($e),
-                'szavazat_maradek' => $this->szavazatok->maradek($e), 'tiltva' => $this->v->telefonTiltott($e)];
+                'tiltva' => $this->v->telefonTiltott($e)];
         }
         return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'eszkozok' => (object)$adat,
-            'max_perc' => $b['zenekeres_max_perc'], 'napi' => $b['zenekeres_napi'], 'sor' => array_slice($sor, 0, 30),
-            'szavazat_napi' => Szavazatok::NAPI];
+            'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'], 'napi' => $b['zenekeres_napi'],
+            'szuro_dalszoveg' => $b['szuro_dalszoveg'], 'szuro_korhataros' => $b['szuro_korhataros'], 'sor' => array_slice($sor, 0, 30)];
     }
 
     private function allapotok(): array
@@ -209,7 +208,7 @@ final class ZenekeresSzerver
         foreach (array_slice(is_array($valasz['szavazatok_uj'] ?? null) ? $valasz['szavazatok_uj'] : [], 0, self::MAX_SZAVAZAT) as $e) {
             if (is_array($e) && is_int($e['id'] ?? null) && $e['id'] > $this->nyugta) {
                 $this->nyugta = $e['id'];
-                $this->szavazatok->valt((string)($e['azon'] ?? ''), (string)($e['eszkoz'] ?? ''), $this->v->keresek);
+                $this->szavazatok->szavaz((string)($e['azon'] ?? ''), (string)($e['eszkoz'] ?? ''), $this->v->keresek);
             }
         }
         $this->szavazatok->takarit($this->v->keresek);

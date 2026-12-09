@@ -177,10 +177,12 @@ beolvassa, annak a telefonja rögtön elküldi a kérést; a kérésre ugyanazok
 
 Szabályok, amelyeket a program magától betart:
 
-- **Napi korlát** telefononként (alapból 3 szám), és óránként legfeljebb 20 kérés egy hálózati címről.
-- **Hosszkorlát** (alapból 7 perc); élő adás és lejátszási lista nem kérhető. Ha a kért szám hosszabb, a program
+- **Napi korlát** telefononként (alapból 2 szám), és óránként legfeljebb 20 kérés egy hálózati címről.
+- **Hosszkorlát** (alapból 1:20 és 5 perc között); élő adás és lejátszási lista nem kérhető. Ha a kért szám hosszabb, a program
   megkeresi a YouTube-on a rádiós változatát (*radio edit*, *radio version*), és csak azt teszi a sorba – a
   kérések listájában ez megjegyzésként látszik. Ha nincs a korláton belüli rádiós változat, a kérés elutasul.
+- **Szavazás:** a sorban lévő kért számokra mindenki számonként egyszer szavazhat, a szavazat nem vonható vissza, a
+  saját kérésére nem szavazhat. A több szavazatot kapott szám előbb szól.
 - **Kért számok MP3-ba:** az elfogadott kért számok MP3-ként a megadott mappába kerülnek (a cím lesz a
   fájlnév). Kikapcsolható, a mappa a Zenekérés kártyán választható.
 - **Kérő oldal címe:** ha megadod (pl. a GitHubon futó https://botirocky.github.io/kozgaz-fm/ oldalt), a QR-kód,

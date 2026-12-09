@@ -825,7 +825,7 @@ class Vezerlo(QObject):
                 tragar = self.dalszoveg_or.tragar(szoveg)
                 k = self.keresek.talalat(azon, yt, cim, hossz, self.b.zenekeres_max_perc, self.b.zenekeres_tiltott,
                                          korhatar, self.szuro, self.b.szuro_korhataros, tragar,
-                                         self.zene.tiltott_e(yt, cim))
+                                         self.zene.tiltott_e(yt, cim), self.b.zenekeres_min_mp)
                 if tragar:
                     self.log(f"Zenekérés elutasítva, trágár szöveg: {cim} ({szoveg.ertekeles.szoveg()})")
                 if radio:

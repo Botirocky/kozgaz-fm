@@ -116,6 +116,11 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.22.0
+- Song requests: by default 2 requests a day per phone, and a requested song must be between 1:20 and 5:00 long. The new minimum length can be set on the Song requests card and in the web panel. Machines still on the old defaults (3 a day, 7 minutes) switch to the new ones.
+- Voting: everyone can vote for a song in the queue once; a vote cannot be taken back and given again. The daily vote limit is gone.
+- The request page shows the school machine's real settings: daily limit, length range, the active filters and the voting rule.
+
 ### 1.21.0
 - Song requests use less bandwidth: an accepted request is played from a local file when the same song is already in the request MP3 archive or in a music folder; YouTube is only used when there is no local copy.
 - Song requests only from Hungary: the request page and voting answer only Hungarian internet connections, so a VPN does not get around the limits.

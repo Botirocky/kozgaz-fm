@@ -118,8 +118,9 @@ final class Beallitasok
             'web_jelszo' => '',
             'zenekeres' => false,
             'zenekeres_auto' => true,
-            'zenekeres_napi' => 3,
-            'zenekeres_max_perc' => 7,
+            'zenekeres_napi' => 2,
+            'zenekeres_max_perc' => 5,
+            'zenekeres_min_mp' => 80,
             'zenekeres_tiltott' => [],
             'zenekeres_szerver' => '',
             'zenekeres_szerver_kulcs' => '',
@@ -242,6 +243,10 @@ final class Beallitasok
                 $b = self::normalizal($adat);
                 if (!array_key_exists('hang_riasztas', $adat) && !in_array('riasztas', $b['ertesites_esemenyek'], true)) {
                     $b['ertesites_esemenyek'][] = 'riasztas';
+                }
+                if (!array_key_exists('zenekeres_min_mp', $adat)) {
+                    $b['zenekeres_napi'] = $b['zenekeres_napi'] === 3 ? 2 : $b['zenekeres_napi'];
+                    $b['zenekeres_max_perc'] = $b['zenekeres_max_perc'] === 7 ? 5 : $b['zenekeres_max_perc'];
                 }
                 return self::regiHangok($b);
             }

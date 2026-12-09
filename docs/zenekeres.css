@@ -204,7 +204,7 @@ input[type="text"]:focus { outline: 3px solid var(--kek); outline-offset: 0; bor
   border: 2px solid var(--kek); background: transparent; color: var(--kek-szoveg); cursor: pointer;
   touch-action: manipulation;
 }
-.szavaz.aktiv { background: var(--kek); color: #FFFFFF; }
+.szavaz.aktiv { background: var(--kek); color: #FFFFFF; cursor: default; }
 .szavaz:disabled { opacity: 0.45; cursor: not-allowed; }
 .szavaz[aria-busy="true"] { opacity: 0.6; }
 .nyil {

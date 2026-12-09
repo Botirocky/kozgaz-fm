@@ -16,7 +16,7 @@ function rajzol(a) {
   $('#kikapcsolva').hidden = a.aktiv;
   $('#most-szol').hidden = !a.most;
   $('#most').textContent = a.most ? `♪ ${a.most}` : '';
-  const info = a.tiltva ? 'Erről a telefonról most nem lehet számot kérni.' : `Ma még ${a.maradek} számot kérhetsz (napi ${a.napi}). Legfeljebb ${a.max_perc} perces lehet – hosszabbnál a rádiós változat szól, ha van.`;
+  const info = a.tiltva ? 'Erről a telefonról most nem lehet számot kérni.' : `Ma még ${a.maradek} számot kérhetsz (napi ${a.napi}). ${a.min_mp ? `${Math.floor(a.min_mp / 60)}:${String(a.min_mp % 60).padStart(2, '0')} és ${a.max_perc}:00 perc közötti` : `Legfeljebb ${a.max_perc} perces`} lehet – hosszabbnál a rádiós változat szól, ha van.`;
   $('#info').textContent = info;
   $('#kuld').disabled = a.tiltva || a.maradek <= 0;
   const lista = $('#keresek');

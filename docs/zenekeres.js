@@ -54,6 +54,7 @@ function ujjAzon() {
   return ujjlenyomat;
 }
 const $ = (id) => document.getElementById(id);
+const ido = (mp) => `${Math.floor(mp / 60)}:${String(mp % 60).padStart(2, "0")}`;
 let uzenetIdozito = null;
 let idozito = null;
 let autoMod = false;
@@ -132,7 +133,7 @@ async function szavaz(gomb, azon) {
   }
 }
 
-function sorElem(k, maradek) {
+function sorElem(k) {
   const li = elem("li", "sor-elem");
   const hely = elem("span", "hely", k.hely ? `${k.hely}.` : "–");
   if (!k.hely) hely.setAttribute("aria-hidden", "true");
@@ -152,10 +153,10 @@ function sorElem(k, maradek) {
   const nyil = elem("span", "nyil");
   nyil.setAttribute("aria-hidden", "true");
   gomb.append(nyil, elem("span", "", String(k.szavazat)));
-  gomb.disabled = !k.szavaztam && !maradek;
   gomb.setAttribute("aria-pressed", String(k.szavaztam));
-  gomb.setAttribute("aria-label", `${k.szavaztam ? "Szavazat visszavonása" : "Szavazok rá"}: ${k.cim}, ${k.szavazat} szavazat`);
-  gomb.addEventListener("click", () => szavaz(gomb, k.azon));
+  gomb.setAttribute("aria-label", `${k.szavaztam ? "Már szavaztál rá" : "Szavazok rá"}: ${k.cim}, ${k.szavazat} szavazat`);
+  if (k.szavaztam) gomb.setAttribute("aria-disabled", "true");
+  else gomb.addEventListener("click", () => szavaz(gomb, k.azon));
   li.append(gomb);
   return li;
 }
@@ -170,7 +171,12 @@ function megjelenit(a) {
   $("leiras").textContent = a.auto
     ? "Ha a szám rendben van, magától bekerül a szünetzenébe."
     : "Jóváhagyás után a következő szünetek egyikében szól.";
-  $("szabaly-napi").textContent = `Naponta ${a.napi} számot kérhetsz, legfeljebb ${a.max_perc} perceset.`;
+  $("szabaly-napi").textContent = a.min_mp
+    ? `Naponta ${a.napi} számot kérhetsz, ${ido(a.min_mp)} és ${a.max_perc}:00 perc közötti hosszút.`
+    : `Naponta ${a.napi} számot kérhetsz, legfeljebb ${a.max_perc} perceset.`;
+  const szurok = [a.szuro_dalszoveg && "trágár szövegű", a.szuro_korhataros && "korhatáros"].filter(Boolean).join(" vagy ");
+  $("szabaly-szuro").hidden = !szurok;
+  if (szurok) $("szabaly-szuro").textContent = `${szurok[0].toUpperCase()}${szurok.slice(1)} szám nem kerül adásba, ezt a rendszer ellenőrzi.`;
   $("kikapcsolva").hidden = a.aktiv;
   $("kikapcsolva-szoveg").textContent = a.elerheto
     ? "A zenekérés most nincs bekapcsolva. Nézz vissza később!"
@@ -194,18 +200,15 @@ function megjelenit(a) {
   }
 
   const sor = a.sor || [];
-  const szavazatMaradek = a.szavazat_maradek ?? 0;
   $("sor-blokk").hidden = !sor.length && !a.aktiv;
   $("sor-ures").hidden = sor.length > 0;
   $("szavazat-maradek").hidden = !sor.length;
-  $("szavazat-maradek").textContent = szavazatMaradek
-    ? `Koppints a nyílra, ha te is hallanád. Ma még ${szavazatMaradek} szavazatod van, újra koppintva visszavonhatod.`
-    : "Mára elfogytak a szavazataid. A leadottakat újra koppintva visszavonhatod.";
-  const ujSor = JSON.stringify([sor, szavazatMaradek]);
+  $("szavazat-maradek").textContent = "Koppints a nyílra, ha te is hallanád. Minden számra egyszer szavazhatsz, és a szavazat nem vonható vissza.";
+  const ujSor = JSON.stringify(sor);
   if (ujSor !== sorKulcs) {
     sorKulcs = ujSor;
     const fokusz = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.azon : "";
-    $("sor").replaceChildren(...sor.map((k) => sorElem(k, szavazatMaradek)));
+    $("sor").replaceChildren(...sor.map(sorElem));
     if (fokusz) {
       const gomb = Array.from($("sor").querySelectorAll("button")).find((g) => g.dataset.azon === fokusz);
       if (gomb && !gomb.disabled) gomb.focus();

@@ -810,7 +810,7 @@ const Zene = {
   },
   zenekeresKartya() {
     const r = this.rendszer;
-    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa'], (p, valt) => {
+    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_min_mp', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa'], (p, valt) => {
       const tiltott = { szoveg: p.zenekeres_tiltott.join('\n') };
       const oldal = (p.zenekeres_oldal || '').trim() || r.keres_szerver?.oldal || (ALLAPOT.rendszer?.keres_szerver?.oldal) || `${location.origin}/keres`;
       const qr = el('div', { class: 'qr-kep' }, el('img', { src: `/api/v1/qr?szoveg=${encodeURIComponent(oldal)}`, alt: 'QR-kód' }));
@@ -818,7 +818,8 @@ const Zene = {
       return el('div', {}, kapcsolo(p, 'zenekeres', 'Zenekérés bekapcsolása', '', valt),
         kapcsolo(p, 'zenekeres_auto', 'Automatikus hozzáadás (az ellenőrzött kérés magától a sorba kerül)', '', valt),
         el('div', { class: 'mezok ket' }, szam(p, 'zenekeres_napi', 'Napi kérés telefononként', 1, 50, 1, '', valt),
-          szam(p, 'zenekeres_max_perc', 'Leghosszabb szám', 1, 60, 1, 'perc', valt, 'Hosszabbnál a rádiós változat (radio edit) szól, ha van.')),
+          szam(p, 'zenekeres_max_perc', 'Leghosszabb szám', 1, 60, 1, 'perc', valt, 'Hosszabbnál a rádiós változat (radio edit) szól, ha van.'),
+          szam(p, 'zenekeres_min_mp', 'Legrövidebb szám', 0, 600, 10, 'mp', valt, 'Ennél rövidebb szám nem kérhető.')),
         szoveg(tiltott, 'szoveg', 'Tiltott szavak a kérésekben (soronként)', { sorok: 3, valt: () => { p.zenekeres_tiltott = tiltott.szoveg.split('\n').map((s) => s.trim()).filter(Boolean); valt(); } }),
         szoveg(p, 'kijelzo_cim', 'Iskolarádió neve (a kérő oldalon és a kijelzőn)', { valt }),
         kapcsolo(p, 'zenekeres_mp3', 'Elfogadott kért számok mentése MP3-ként', 'A cím lesz a fájlnév.', valt),

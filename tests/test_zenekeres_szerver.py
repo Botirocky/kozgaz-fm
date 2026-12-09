@@ -94,45 +94,41 @@ def test_szavazas_a_gepen_dol_el(sz):
                                           {"id": 4, "azon": "a2", "eszkoz": "s2"},
                                           {"id": 5, "azon": "a2", "eszkoz": "s1"},
                                           {"id": 6, "azon": "a2", "eszkoz": "s1"}]}, [])
-    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 1}
+    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 2}
     assert sz._nyugta == 6
     ny = sz._nyilvanos()
-    assert {e["azon"]: e["szavazat"] for e in ny["sor"]} == {"a1": 1, "a2": 1}
-    assert ny["eszkozok"]["s1"]["szavaztam"] == ["a1"]
-    assert ny["eszkozok"]["s1"]["szavazat_maradek"] == 4
-    assert ny["eszkozok"]["e" * 64]["maradek"] == 2
+    assert {e["azon"]: e["szavazat"] for e in ny["sor"]} == {"a1": 1, "a2": 2}
+    assert ny["eszkozok"]["s1"]["szavaztam"] == ["a1", "a2"]
+    assert ny["eszkozok"]["e" * 64]["maradek"] == 1
+    assert (ny["napi"], ny["max_perc"], ny["min_mp"]) == (2, 5, 80)
     sz._kesz({"uj": [], "szavazatok_uj": [{"id": 5, "azon": "a2", "eszkoz": "s9"}]}, [])
-    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 1}
+    assert sz.v.pontok[-1] == {"yt1": 1, "yt2": 2}
 
 
-def test_szavazat_napi_korlat_es_kozzetetel_csak_valtozaskor(sz, monkeypatch):
-    sz._kesz({"uj": [{"azon": f"a{i}", "szoveg": f"Szám {i}", "eszkoz": f"k{i}"} for i in range(7)]}, [])
-    for k in sz.v.keresek.lista:
-        k.yt, k.cim, k.allapot = k.azon, k.szoveg, "elfogadva"
-    sz._kesz({"uj": [], "szavazatok_uj": [{"id": i + 1, "azon": f"a{i}", "eszkoz": "s"} for i in range(7)]}, [])
-    assert sz.szavazatok.szavaztam("s") == ["a0", "a1", "a2", "a3", "a4"]
+def test_egy_szamra_egyszer_es_nem_vonhato_vissza(sz):
+    sz._kesz({"uj": [{"azon": "a0", "szoveg": "Szám", "eszkoz": "k0"}]}, [])
+    k = sz.v.keresek.lista[0]
+    k.yt, k.cim, k.allapot = "a0", k.szoveg, "elfogadva"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": i, "azon": "a0", "eszkoz": "s"} for i in range(1, 5)]}, [])
+    assert sz.szavazatok.szamok() == {"a0": 1}
+    assert sz.szavazatok.szavaztam("s") == ["a0"]
+
+
+def test_kozzetetel_csak_valtozaskor(sz, monkeypatch):
+    sz._kesz({"uj": [{"azon": "a0", "szoveg": "Szám", "eszkoz": "k0"}]}, [])
+    k = sz.v.keresek.lista[0]
+    k.yt, k.cim, k.allapot = "a0", k.szoveg, "elfogadva"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": 7, "azon": "a0", "eszkoz": "s"}]}, [])
     kuldott = []
     monkeypatch.setattr(zenekeres_szerver.hatter, "futtat", lambda f, ok, hiba: kuldott.append(f))
     monkeypatch.setattr(zenekeres_szerver, "kuld", lambda cim, kulcs, adat: adat)
     sz._kor()
     adat = kuldott[-1]()
-    assert adat["szavazat_nyugta"] == 7 and adat["nyilvanos"]["eszkozok"]["s"]["szavazat_maradek"] == 0
+    assert adat["szavazat_nyugta"] == 7 and adat["nyilvanos"]["eszkozok"]["s"]["szavaztam"] == ["a0"]
     sz._kesz({"uj": []}, [], json.dumps(adat["nyilvanos"], sort_keys=True))
     sz._fut = False
     sz._kor()
     assert "nyilvanos" not in kuldott[-1]()
-
-
-def test_lejatszott_szam_szavazata_nem_jar_vissza(sz):
-    sz._kesz({"uj": [{"azon": f"a{i}", "szoveg": f"Szám {i}", "eszkoz": f"k{i}"} for i in range(6)]}, [])
-    for k in sz.v.keresek.lista:
-        k.yt, k.cim, k.allapot = k.azon, k.szoveg, "elfogadva"
-    sz._kesz({"uj": [], "szavazatok_uj": [{"id": i + 1, "azon": f"a{i}", "eszkoz": "s"} for i in range(5)]}, [])
-    for k in sz.v.keresek.lista[:5]:
-        k.allapot = "szol"
-    sz._kesz({"uj": [], "szavazatok_uj": [{"id": 6, "azon": "a5", "eszkoz": "s"}]}, [])
-    assert sz.szavazatok.szavaztam("s") == []
-    assert sz._nyilvanos()["eszkozok"]["s"]["szavazat_maradek"] == 0
 
 
 def test_ugyanaz_az_azonosito_ketszer_nem(sz):

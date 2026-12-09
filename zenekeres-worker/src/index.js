@@ -1,7 +1,6 @@
 const MAX_SZOVEG = 150;
 const MAX_NEV = 30;
 const BEJOVO_MAX = 500;
-const NAPI_SZAVAZAT = 5;
 const GEP_ELAVULT_MP = 90;
 const GEP_IRAS_MP = 30;
 const ATADATLAN_LEJAR_MP = 7200;
@@ -10,7 +9,7 @@ const ALIAS_MEGORZES_NAP = 60;
 const IDOZONA = "Europe/Budapest";
 const YOUTUBE_GAZDAK = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
 const ERVENYES_ALLAPOTOK = ["kereses", "varakozik", "elfogadva", "szol", "elutasitva", "levett"];
-const GEP_ALAP = { aktiv: false, auto: true, cim: "Közgáz FM", napi: 3, max_perc: 7, utolso: 0, verzio: "" };
+const GEP_ALAP = { aktiv: false, auto: true, cim: "Közgáz FM", napi: 2, max_perc: 5, min_mp: 80, utolso: 0, verzio: "" };
 
 class KeresHiba extends Error {
   constructor(statusz, kod, uzenet) {
@@ -158,32 +157,18 @@ async function kozzetett(db) {
 }
 
 async function fuggoSzavazatok(db, eszkoz) {
-  const { results } = await db.prepare("SELECT azon FROM szavazat_esemenyek WHERE eszkoz = ? ORDER BY id").bind(eszkoz).all();
-  const valtas = new Map();
-  for (const r of results) {
-    valtas.set(r.azon, !valtas.get(r.azon));
-  }
-  return valtas;
+  const { results } = await db.prepare("SELECT DISTINCT azon FROM szavazat_esemenyek WHERE eszkoz = ?").bind(eszkoz).all();
+  return new Set(results.map((r) => r.azon));
 }
 
 async function eszkozNezet(db, eszkoz, ny, g) {
   const sajatAdat = (ny && ny.eszkozok && typeof ny.eszkozok === "object" && ny.eszkozok[eszkoz]) || {};
   const napi = Math.max(1, Number(ny?.napi ?? g.napi) | 0);
-  const szavazatNapi = Math.max(0, Number(ny?.szavazat_napi ?? NAPI_SZAVAZAT) | 0);
-  const valtas = await fuggoSzavazatok(db, eszkoz);
   const szavaztam = new Set(lista(sajatAdat.szavaztam).filter((a) => typeof a === "string"));
-  let szavazatMaradek = Number(sajatAdat.szavazat_maradek ?? szavazatNapi) | 0;
   const elteres = new Map();
-  for (const [azon, valt] of valtas) {
-    if (!valt) {
-      continue;
-    }
-    if (szavaztam.delete(azon)) {
-      szavazatMaradek += 1;
-      elteres.set(azon, -1);
-    } else {
+  for (const azon of await fuggoSzavazatok(db, eszkoz)) {
+    if (!szavaztam.has(azon)) {
       szavaztam.add(azon);
-      szavazatMaradek -= 1;
       elteres.set(azon, 1);
     }
   }
@@ -193,7 +178,6 @@ async function eszkozNezet(db, eszkoz, ny, g) {
     maradek: Math.max(0, (Number(sajatAdat.maradek ?? napi) | 0) - fuggo),
     tiltva: Boolean(sajatAdat.tiltva),
     szavaztam,
-    szavazatMaradek: Math.max(0, szavazatMaradek),
     elteres,
   };
 }
@@ -225,9 +209,11 @@ async function diakAllapot(db, eszkoz) {
     napi: n.napi,
     maradek: n.maradek,
     max_perc: Number(ny?.max_perc ?? g.max_perc) | 0,
+    min_mp: Math.max(0, Number(ny?.min_mp ?? g.min_mp) | 0),
+    szuro_dalszoveg: Boolean(ny?.szuro_dalszoveg ?? true),
+    szuro_korhataros: Boolean(ny?.szuro_korhataros ?? true),
     tiltva: n.tiltva,
     sajat: sajat.results.map(nyilvanos),
-    szavazat_maradek: n.szavazatMaradek,
     sor,
   };
 }
@@ -267,8 +253,8 @@ async function szavaz(db, eszkoz, azon) {
     throw new KeresHiba(409, "own_request", "A saját kérésedre nem szavazhatsz.");
   }
   const n = await eszkozNezet(db, eszkoz, ny, await gep(db));
-  if (!n.szavaztam.has(azon) && n.szavazatMaradek <= 0) {
-    throw new KeresHiba(429, "vote_limit", "Ma már nem szavazhatsz többet.");
+  if (n.szavaztam.has(azon)) {
+    throw new KeresHiba(409, "already_voted", "Erre a számra már szavaztál.");
   }
   const eredmeny = await db.prepare(`INSERT INTO szavazat_esemenyek (azon, eszkoz, ido)
     SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM szavazat_esemenyek) < ?`).bind(azon, eszkoz, most(), BEJOVO_MAX).run();
@@ -301,8 +287,9 @@ async function gepSzinkron(db, adat) {
     aktiv: Boolean(b.aktiv ?? false),
     auto: Boolean(b.auto ?? true),
     cim: vag(szokoz(String(b.cim ?? "Közgáz FM")), 60),
-    napi: korlat(b.napi, 3, 1, 20),
-    max_perc: korlat(b.max_perc, 7, 1, 30),
+    napi: korlat(b.napi, 2, 1, 20),
+    max_perc: korlat(b.max_perc, 5, 1, 30),
+    min_mp: korlat(b.min_mp, 80, 0, 600),
     verzio: vag(String(adat.verzio ?? ""), 20),
   };
   const regi = await gep(db);

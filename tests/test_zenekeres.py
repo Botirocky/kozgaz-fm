@@ -403,3 +403,12 @@ def test_auto_spotify_forrasnal_jovahagyasra_var(k):
     x = _varakozo(k)
     v._kert_szam_kesz(x, RENDBEN, True)
     assert x.allapot == "varakozik" and "Spotify" in x.megjegyzes
+
+
+def test_tul_rovid_szam(k):
+    keres = k.uj("Rövid", "", "e1", "ip", 3, [])
+    k.talalat(keres.azon, "yt", "Intro", 79, 5, [], min_mp=80)
+    assert keres.allapot == "elutasitva" and "1:20" in keres.ok
+    masik = k.uj("Jó", "", "e2", "ip", 3, [])
+    k.talalat(masik.azon, "yt2", "Dal", 80, 5, [], min_mp=80)
+    assert masik.allapot == "varakozik"

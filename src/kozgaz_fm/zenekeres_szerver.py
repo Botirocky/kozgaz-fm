@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from kozgaz_fm import __version__, hatter
-from kozgaz_fm.zenekeres import NAPI_SZAVAZAT, KeresHiba, Szavazatok
+from kozgaz_fm.zenekeres import KeresHiba, Szavazatok
 
 if TYPE_CHECKING:
     from kozgaz_fm.vezerlo import Vezerlo
@@ -105,7 +105,7 @@ class ZenekeresSzerver(QObject):
         b = self.v.b
         ma = datetime.now().date().isoformat()
         return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
-                "max_perc": b.zenekeres_max_perc,
+                "max_perc": b.zenekeres_max_perc, "min_mp": b.zenekeres_min_mp,
                 "tiltott_telefonok": [t.kulcs for t in b.tiltott_telefonok if t.ig >= ma]}
 
     def _helyek(self) -> dict[str, int]:
@@ -123,13 +123,12 @@ class ZenekeresSzerver(QObject):
                       for k in self.v.keresek.lista
                       if k.azon in self._tavoli and k.allapot == "elfogadva" and k.cim),
                      key=lambda e: (e["hely"] == 0, e["hely"]))[:30]
-        eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v} \
-            | set(self.szavazatok.napi)
+        eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v}
         return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
-                "max_perc": b.zenekeres_max_perc, "szavazat_napi": NAPI_SZAVAZAT, "sor": sor,
+                "max_perc": b.zenekeres_max_perc, "min_mp": b.zenekeres_min_mp, "szuro_dalszoveg": b.szuro_dalszoveg,
+                "szuro_korhataros": b.szuro_korhataros, "sor": sor,
                 "eszkozok": {e: {"maradek": self.v.keresek.maradek(e, b.zenekeres_napi),
                                  "tiltva": self.v.telefon_tiltott(e),
-                                 "szavazat_maradek": self.szavazatok.maradek(e),
                                  "szavaztam": self.szavazatok.szavaztam(e)} for e in sorted(eszkozok)}}
 
     def _allapotok(self) -> list[dict]:
@@ -194,7 +193,7 @@ class ZenekeresSzerver(QObject):
         for e in (esemenyek if isinstance(esemenyek, list) else [])[:MAX_SZAVAZAT]:
             if isinstance(e, dict) and isinstance(e.get("id"), int) and e["id"] > self._nyugta:
                 self._nyugta = e["id"]
-                self.szavazatok.valt(str(e.get("azon") or ""), str(e.get("eszkoz") or ""), self.v.keresek)
+                self.szavazatok.szavaz(str(e.get("azon") or ""), str(e.get("eszkoz") or ""), self.v.keresek)
         self.szavazatok.takarit(self.v.keresek)
         szamok = self.szavazatok.szamok()
         self.v.zene.kert_rendez({k.yt: szamok.get(k.azon, 0) for k in self.v.keresek.lista
