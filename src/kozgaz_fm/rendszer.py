@@ -48,7 +48,7 @@ def _linux_autostart() -> Path:
 
 
 def automatikus_inditas() -> bool:
-    if WINDOWS:
+    if sys.platform == "win32":
         import winreg
 
         try:
@@ -61,7 +61,7 @@ def automatikus_inditas() -> bool:
 
 
 def automatikus_inditas_beallit(be: bool) -> None:
-    if WINDOWS:
+    if sys.platform == "win32":
         import winreg
 
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, FUTTATAS_KULCS, 0, winreg.KEY_SET_VALUE) as kulcs:

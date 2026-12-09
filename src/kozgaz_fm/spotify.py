@@ -92,7 +92,7 @@ class Spotify:
                 self.end_headers()
                 self.wfile.write(torzs)
 
-            def log_message(self, *args) -> None:
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
         try:

@@ -125,10 +125,11 @@ class FoAblak(QMainWindow):
         self._masodperc.setInterval(1000)
         self._masodperc.timeout.connect(self._tick)
         self._masodperc.start()
-        QShortcut(QKeySequence("F11"), self, activated=self._kijelzo_nyit)
+        QShortcut(QKeySequence("F11"), self).activated.connect(self._kijelzo_nyit)
         for i in range(min(9, len(OLDALAK))):
-            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self._lapozas(i))
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self).activated.connect(lambda i=i: self._lapozas(i))
         app = QApplication.instance()
+        assert isinstance(app, QApplication)
         self._gorgetes_szuro = GorgetesSzuro(self)
         app.installEventFilter(self._gorgetes_szuro)
         app.styleHints().colorSchemeChanged.connect(lambda _s: self._rendszer_tema())
@@ -171,7 +172,9 @@ class FoAblak(QMainWindow):
     def tema_valtas(self, nev: str) -> None:
         oldal = self.lapok.currentIndex()
         tema.alkalmaz(nev)
-        QApplication.instance().setStyleSheet(tema.stilus())
+        app = QApplication.instance()
+        assert isinstance(app, QApplication)
+        app.setStyleSheet(tema.stilus())
         self._felulet_epit(oldal)
         self._uj_kiadas(self.v.frissito.kiadas)
         self._zar_frissit()
@@ -292,6 +295,8 @@ class FoAblak(QMainWindow):
             aktualis = max(0, self.lapok.currentIndex())
         while self.lapok.count():
             regi = self.lapok.widget(0)
+            if regi is None:
+                break
             self.lapok.removeWidget(regi)
             regi.deleteLater()
         self.oldalak = [osztaly(self.v) for _n, _i, osztaly in OLDALAK]
@@ -379,6 +384,8 @@ class FoAblak(QMainWindow):
             return
         self._figyel = be
         app = QApplication.instance()
+        if app is None:
+            return
         if be:
             app.installEventFilter(self._figyelo)
         else:

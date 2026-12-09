@@ -116,6 +116,10 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.22.2
+- Fix: trying a sound or an announcement during a bell or an alarm no longer crashes the app (two internal functions had the same name since 1.21.0).
+- Type check (pyright) is clean, so VS Code no longer shows errors in the source.
+
 ### 1.22.1
 - Song requests: the request server writes far less to its database while students keep the page open, so a busy break does not run into the daily write limit.
 - IP block: an IPv4 address written in IPv6 form (`::ffff:…`) now blocks only that address, not every such address.

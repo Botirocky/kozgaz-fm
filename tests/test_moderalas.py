@@ -34,7 +34,7 @@ class Modvezerlo:
     zenekeres_levesz = Vezerlo.zenekeres_levesz
     zenekeres_telefon_tiltas = Vezerlo.zenekeres_telefon_tiltas
     zenekeres_ip_tiltas = Vezerlo.zenekeres_ip_tiltas
-    _tiltas = Vezerlo._tiltas
+    _keres_tiltas = Vezerlo._keres_tiltas
     telefon_feloldas = Vezerlo.telefon_feloldas
 
     class _Jel:

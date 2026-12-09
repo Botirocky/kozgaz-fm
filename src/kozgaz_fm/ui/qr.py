@@ -18,5 +18,5 @@ def qr_pixmap(szoveg: str, kepmeret: int) -> QPixmap:
 
     modulok = segno.make(szoveg, error="m").symbol_size(scale=1, border=2)[0]
     kep = QPixmap()
-    kep.loadFromData(qr_png(szoveg, max(1, kepmeret // modulok)))
+    kep.loadFromData(qr_png(szoveg, max(1, int(kepmeret // modulok))))
     return kep

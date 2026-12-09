@@ -87,7 +87,7 @@ from kozgaz_fm.zenekeres_szerver import ZenekeresSzerver
 
 naplo = logging.getLogger(__name__)
 
-HANG_MEZOK = {f.name: f.default for f in fields(Beallitasok) if f.name.startswith("hang_")}
+HANG_MEZOK: dict[str, str] = {f.name: str(f.default) for f in fields(Beallitasok) if f.name.startswith("hang_")}
 
 
 @dataclass
@@ -826,7 +826,7 @@ class Vezerlo(QObject):
                 k = self.keresek.talalat(azon, yt, cim, hossz, self.b.zenekeres_max_perc, self.b.zenekeres_tiltott,
                                          korhatar, self.szuro, self.b.szuro_korhataros, tragar,
                                          self.zene.tiltott_e(yt, cim), self.b.zenekeres_min_mp)
-                if tragar:
+                if tragar and szoveg:
                     self.log(f"Zenekérés elutasítva, trágár szöveg: {cim} ({szoveg.ertekeles.szoveg()})")
                 if radio:
                     k.megjegyzes = "Rádiós változat (radio edit), mert az eredeti túl hosszú."
@@ -971,12 +971,12 @@ class Vezerlo(QObject):
         self.keresek_valtoztak.emit()
 
     def zenekeres_telefon_tiltas(self, azon: str, ki: str = "") -> None:
-        self._tiltas(azon, ki, ip=False)
+        self._keres_tiltas(azon, ki, ip=False)
 
     def zenekeres_ip_tiltas(self, azon: str, ki: str = "") -> None:
-        self._tiltas(azon, ki, ip=True)
+        self._keres_tiltas(azon, ki, ip=True)
 
-    def _tiltas(self, azon: str, ki: str, ip: bool) -> None:
+    def _keres_tiltas(self, azon: str, ki: str, ip: bool) -> None:
         k = self.keresek.keres(azon)
         kulcs = ip_kulcs(k.ip) if ip else telefon_kulcs(k.eszkoz)
         if not kulcs:

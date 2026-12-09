@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QGridLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -184,7 +185,9 @@ class RendkivuliAblak(QDialog):
         self.f.setRowVisible(self.hang, tipus == "csengetes")
         self.f.setRowVisible(self.riado_perc, tipus == "riado")
         self.f.setRowVisible(self.csengo_sor, tipus == "csend")
-        self.f.labelForField(self.tol).setText("Kezdete:" if tipus == "csend" else "Időpont:")
+        felirat = self.f.labelForField(self.tol)
+        if isinstance(felirat, QLabel):
+            felirat.setText("Kezdete:" if tipus == "csend" else "Időpont:")
         self.adjustSize()
 
     def _ok(self) -> None:
@@ -441,7 +444,7 @@ class NaptarOldal(Oldal):
         ablak = NaptarImportAblak(self, self.v.b)
         if ablak.exec() != QDialog.DialogCode.Accepted:
             return
-        rendek = kghsz.rend_alkalmaz(self.v.b, ablak.iskolai) if ablak.rend_is_kell() else []
+        rendek = kghsz.rend_alkalmaz(self.v.b, ablak.iskolai) if ablak.iskolai and ablak.rend_is_kell() else []
         szunnap, kivetel, megtartott = alkalmaz(self.v.b, ablak.kivalasztott())
         self.v.log(f"Tanév rendje importálva: {szunnap} szünnap, {kivetel} kivételnap"
                    + (f", csengetési rend: {', '.join(rendek)}" if rendek else ""))

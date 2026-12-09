@@ -242,6 +242,8 @@ class Ertesites(QFrame):
                            f" border: 1px solid {SZIN['keret_eros']}; border-left: 4px solid {szin}; }}")
         self.szoveg.setText(szoveg)
         szulo = self.parentWidget()
+        if szulo is None:
+            return
         szel = min(460, szulo.width() - 40)
         self.setFixedWidth(szel)
         self.adjustSize()

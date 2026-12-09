@@ -25,6 +25,7 @@ import random
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer, QUrl, QVariantAnimation, Signal
 from PySide6.QtMultimedia import QMediaPlayer
@@ -39,6 +40,9 @@ from kozgaz_fm.sajat_hangok import HANGFAJLOK
 from kozgaz_fm.spotify import Spotify, SpotifyHiba, spotify_uri
 from kozgaz_fm.szuro import Szuro
 from kozgaz_fm.utvonalak import beepitett_hang, gyorsitotar_mappa
+
+if TYPE_CHECKING:
+    from kozgaz_fm.dalszoveg_or import DalszovegOr
 
 naplo = logging.getLogger(__name__)
 
@@ -290,7 +294,7 @@ class ZeneLejatszo(QObject):
         self._tiltott_ytok: frozenset[str] = frozenset()
         self._tiltott_kulcsok: frozenset[str] = frozenset()
         self._spotify_felirat = ""
-        self.szoveg_or = None
+        self.szoveg_or: DalszovegOr | None = None
         self._tarolt: dict[tuple[str, str], tuple[list[Szam], int, float]] = {}
         self._spotify_kihagyas = 0
 
@@ -772,7 +776,7 @@ class ZeneLejatszo(QObject):
         lejatszo = self.lejatszo
         QTimer.singleShot(VEDELEM_MS + 10, lambda: self._kesleltetett_beuszas(jel, lejatszo, beuszas_ms))
 
-    def _kesleltetett_beuszas(self, jel: int, lejatszo: QMediaPlayer, beuszas_ms: int | None) -> None:
+    def _kesleltetett_beuszas(self, jel: int, lejatszo: TobbLejatszo, beuszas_ms: int | None) -> None:
         if jel == self._indito_jel and lejatszo is self.lejatszo and self._szol:
             self._beuszas(beuszas_ms)
 
@@ -1179,13 +1183,16 @@ class ZeneLejatszo(QObject):
         return self._spotify_atugrik(adat, ok)
 
     def _spotify_szoveg(self, adat: dict) -> None:
+        szoveg_or = self.szoveg_or
+        if szoveg_or is None:
+            return
         felirat = f"{adat['eloado']} - {adat['cim']}" if adat["eloado"] else adat["cim"]
 
         def kesz(eredmeny) -> None:
-            if self.spotify_mod and self.most_cim == adat["cim"] and self.szoveg_or.tragar(eredmeny):
+            if self.spotify_mod and self.most_cim == adat["cim"] and szoveg_or.tragar(eredmeny):
                 self._spotify_atugrik(adat, "trágár szöveg")
 
-        self.szoveg_or.spotify_vizsgal(felirat, kesz)
+        szoveg_or.spotify_vizsgal(felirat, kesz)
 
     def _spotify_atugrik(self, adat: dict, ok: str) -> bool:
         self._spotify_kihagyas += 1

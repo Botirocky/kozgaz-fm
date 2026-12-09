@@ -1,10 +1,11 @@
-__lazy_modules__ = ["logging", "dataclasses", "pathlib", "re", "unicodedata"]
+__lazy_modules__ = ["logging", "dataclasses", "pathlib", "re", "unicodedata", "typing"]
 
 import logging
 import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 naplo = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ class _Nema:
         naplo.warning("yt-dlp: %s", uzenet)
 
 
-def _opciok(**tobb) -> dict:
+def _opciok(**tobb) -> Any:
     return {"quiet": True, "no_warnings": True, "noprogress": True, "logger": _Nema(),
             "js_runtimes": {"deno": {}, "node": {}, "bun": {}}, "socket_timeout": 20, **tobb}
 
@@ -191,7 +192,8 @@ def radio_edit(eredeti_cim: str, max_mp: int) -> tuple[str, str, int, int] | Non
     with yt_dlp.YoutubeDL(_opciok(extract_flat="in_playlist", noplaylist=True,
                                   allowed_extractors=["youtube", "youtube:search", "youtube:tab"])) as ydl:
         info = ydl.extract_info(kereses, download=False) or {}
-    talalt = radio_edit_valaszt(list(info.get("entries") or []), eredeti_cim, max_mp)
+    talalok: Any = info.get("entries") or []
+    talalt = radio_edit_valaszt(list(talalok), eredeti_cim, max_mp)
     if talalt is None:
         return None
     teljes = egy_szam(f"https://www.youtube.com/watch?v={talalt['id']}")

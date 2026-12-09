@@ -51,7 +51,8 @@ class GeneraloAblak(QDialog):
         self.darab = QSpinBox(minimum=1, maximum=14, value=8)
         self.hossz = QSpinBox(minimum=10, maximum=120, value=45, suffix=" perc")
         self.szunet = QSpinBox(minimum=0, maximum=60, value=10, suffix=" perc")
-        self.nagy_utan = QSpinBox(minimum=0, maximum=14, value=3, specialValueText="nincs")
+        self.nagy_utan = QSpinBox(minimum=0, maximum=14, value=3)
+        self.nagy_utan.setSpecialValueText("nincs")
         self.nagy = QSpinBox(minimum=0, maximum=90, value=15, suffix=" perc")
         f.addRow("Első óra kezdete:", self.elso)
         f.addRow("Órák száma:", self.darab)
@@ -200,7 +201,8 @@ class CsengetesOldal(Oldal):
 
     def _rendek_frissit(self, valasztott: str | None = None) -> None:
         b = self.v.b
-        elozo = valasztott or (self._aktualis().nev if self._aktualis() else None)
+        aktualis = self._aktualis()
+        elozo = valasztott or (aktualis.nev if aktualis else None)
         self.rendek.blockSignals(True)
         self.rendek.clear()
         for r in b.rendek:

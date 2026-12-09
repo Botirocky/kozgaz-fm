@@ -156,15 +156,15 @@ class ZeneOldal(Oldal):
         reggel_ido.timeChanged.connect(lambda t: self._allit("reggeli_zene_tol", t.toString("HH:mm")))
         racs = QGridLayout()
         racs.setVerticalSpacing(10)
+        atusztatas = QDoubleSpinBox(minimum=0, maximum=12, singleStep=0.5, suffix=" mp")
+        atusztatas.setSpecialValueText("nincs")
         mezok = [
             ("Csak ennél hosszabb szünetben:", QSpinBox(minimum=1, maximum=60, suffix=" perc"), "zene_min_szunet"),
             ("Kicsengetés után ennyivel indul:", QSpinBox(minimum=0, maximum=300, suffix=" mp"), "zene_kesleltetes"),
             ("A következő csengő előtt ennyivel áll le:", QSpinBox(minimum=0, maximum=600, suffix=" mp"),
              "zene_leall_elotte"),
             ("Elhalkítás hossza:", QDoubleSpinBox(minimum=0, maximum=15, singleStep=0.5, suffix=" mp"), "elhalkitas"),
-            ("Átúsztatás hossza:", QDoubleSpinBox(minimum=0, maximum=12, singleStep=0.5, suffix=" mp",
-                                                          specialValueText="nincs"),
-             "atusztatas"),
+            ("Átúsztatás hossza:", atusztatas, "atusztatas"),
         ]
         atuszas = kapcsolo("DJ-keverés: a számok átúsztatása, a csend levágásával", b.atusztatas_be,
                            "Egyenlő teljesítményű átúsztatás; a csengő ettől nem csúszik")
