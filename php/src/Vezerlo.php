@@ -812,12 +812,12 @@ final class Vezerlo
         $this->szinkron();
     }
 
-    public function telefonTiltott(string $eszkoz): bool
+    public function telefonTiltott(string $eszkoz, string $ip = ''): bool
     {
         $ma = date('Y-m-d');
-        $kulcs = Zenekeres::telefonKulcs($eszkoz);
+        $kulcsok = array_filter([Zenekeres::telefonKulcs($eszkoz), Zenekeres::ipKulcs($ip)]);
         foreach ($this->b['tiltott_telefonok'] as $t) {
-            if ($t['kulcs'] === $kulcs && $t['ig'] >= $ma) {
+            if (in_array($t['kulcs'], $kulcsok, true) && $t['ig'] >= $ma) {
                 return true;
             }
         }
@@ -829,7 +829,7 @@ final class Vezerlo
         if (!$this->b['zenekeres']) {
             throw new Hiba('A zenekérés most nincs bekapcsolva.', 'disabled', 503);
         }
-        if ($this->telefonTiltott($eszkoz)) {
+        if ($this->telefonTiltott($eszkoz, $ip)) {
             throw new Hiba('Erről a telefonról most nem kérhetsz számot.', 'device_blocked', 403);
         }
         $k = $this->keresek->uj($szoveg, $nev, $eszkoz, $ip, $this->b['zenekeres_napi'], $this->b['zenekeres_tiltott'], $this->szuro, $azon);
@@ -911,13 +911,30 @@ final class Vezerlo
     public function zenekeresDontes(string $azon, bool $elfogad, string $ki = ''): array
     {
         $k = $this->keresek->keres($azon);
-        if ($elfogad && $k['allapot'] === 'varakozik' && !$this->zene->beszur(new Szam($k['cim'], null, $k['yt']))) {
+        $mp3Mappa = trim($this->b['zenekeres_mp3_mappa']) ?: Utvonalak::adat() . '/kert-szamok';
+        $helyi = null;
+        if ($elfogad && $k['allapot'] === 'varakozik') {
+            $mappak = [$mp3Mappa];
+            foreach ($this->b['forrasok'] as $f) {
+                if ($f['tipus'] === 'mappa') {
+                    $mappak[] = $f['cim'];
+                }
+            }
+            try {
+                $helyi = YouTube::helyiTalalat($k['cim'], $mappak);
+            } catch (\UnexpectedValueException) {
+                $helyi = null;
+            }
+        }
+        if ($elfogad && $k['allapot'] === 'varakozik' && !$this->zene->beszur(new Szam($k['cim'], $helyi, $k['yt']))) {
             throw new Hiba('A kért szám csak mappa, MP3 vagy YouTube forrás mellett játszható (Spotify mellett nem).', 'no_source', 409);
         }
         $k = $this->keresek->dont($azon, $elfogad);
         $this->keresekValtoztak = true;
-        if ($elfogad && $k['yt'] !== '' && $this->b['zenekeres_mp3']) {
-            $mappa = trim($this->b['zenekeres_mp3_mappa']) ?: Utvonalak::adat() . '/kert-szamok';
+        if ($helyi !== null) {
+            $this->log("Kért szám helyi fájlból, YouTube nélkül: {$helyi}");
+        } elseif ($elfogad && $k['yt'] !== '' && $this->b['zenekeres_mp3']) {
+            $mappa = $mp3Mappa;
             $cim = $k['cim'];
             $this->hatter->futtat('kert_mp3', ['yt' => $k['yt'], 'cim' => $cim, 'mappa' => $mappa],
                 fn(?string $ut) => $ut && $this->log("Kért szám elmentve MP3-ként: {$ut}"),
@@ -999,21 +1016,35 @@ final class Vezerlo
 
     public function zenekeresTelefonTiltas(string $azon, string $ki = ''): void
     {
+        $this->keresTiltas($azon, $ki, false);
+    }
+
+    public function zenekeresIpTiltas(string $azon, string $ki = ''): void
+    {
+        $this->keresTiltas($azon, $ki, true);
+    }
+
+    private function keresTiltas(string $azon, string $ki, bool $ip): void
+    {
         $k = $this->keresek->keres($azon);
-        $kulcs = Zenekeres::telefonKulcs($k['eszkoz']);
+        $kulcs = $ip ? Zenekeres::ipKulcs($k['ip']) : Zenekeres::telefonKulcs($k['eszkoz']);
+        if ($kulcs === '') {
+            throw new Hiba('Ennél a kérésnél nincs ismert IP-cím.', 'conflict', 409);
+        }
         $ig = (new DateTimeImmutable())->add(new DateInterval('P' . Zenekeres::TELEFON_TILTAS_NAP . 'D'))->format('Y-m-d');
         $ma = date('Y-m-d');
         $this->b['tiltott_telefonok'] = array_values(array_filter($this->b['tiltott_telefonok'], static fn($t) => $t['kulcs'] !== $kulcs && $t['ig'] >= $ma));
-        $this->b['tiltott_telefonok'][] = ['kulcs' => $kulcs, 'nev' => $k['nev'], 'ig' => $ig];
+        $nev = $ip ? "IP {$k['ip']}" . ($k['nev'] !== '' ? " ({$k['nev']})" : '') : $k['nev'];
+        $this->b['tiltott_telefonok'][] = ['kulcs' => $kulcs, 'nev' => $nev, 'ig' => $ig];
         foreach ($this->keresek->lista as $m) {
-            if ($m['eszkoz'] === $k['eszkoz']) {
+            if ($m['eszkoz'] === $k['eszkoz'] || ($ip && Zenekeres::ipKulcs($m['ip']) === $kulcs)) {
                 if (in_array($m['allapot'], ['elfogadva', 'szol'], true)) {
                     $this->zene->ytKivesz($m['yt']);
                 }
                 $this->keresek->levesz($m['azon']);
             }
         }
-        $this->log("Telefon letiltva {$ig}-ig" . ($ki ? " ({$ki})" : '') . ": {$k['ip']}");
+        $this->log(($ip ? 'IP-cím' : 'Telefon') . " letiltva {$ig}-ig" . ($ki ? " ({$ki})" : '') . ": {$k['ip']}");
         $this->keresekValtoztak = true;
         $this->mentes();
     }
@@ -1319,6 +1350,9 @@ final class Vezerlo
                 return true;
             case 'zenekeres_telefon_tiltas':
                 $this->zenekeresTelefonTiltas((string)$a['azon'], $ki);
+                return true;
+            case 'zenekeres_ip_tiltas':
+                $this->zenekeresIpTiltas((string)$a['azon'], $ki);
                 return true;
             case 'telefon_feloldas':
                 $this->telefonFeloldas((string)$a['kulcs'], $ki);

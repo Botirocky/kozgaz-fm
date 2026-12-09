@@ -10,6 +10,8 @@ final class Szavazatok
 
     public array $leadott = [];
 
+    public array $napi = [];
+
     public function __construct(private readonly ?\Closure $ido = null)
     {
     }
@@ -21,8 +23,15 @@ final class Szavazatok
 
     public function mai(string $eszkoz): int
     {
+        [$nap, $db] = $this->napi[$eszkoz] ?? ['', 0];
+        return $nap === $this->ma() ? $db : 0;
+    }
+
+    private function szamol(string $eszkoz, int $valtozas): void
+    {
         $ma = $this->ma();
-        return count(array_filter($this->leadott, static fn(array $e) => ($e[$eszkoz] ?? '') === $ma));
+        $this->napi = array_filter($this->napi, static fn(array $n) => $n[0] === $ma);
+        $this->napi[$eszkoz] = [$ma, max(0, $this->mai($eszkoz) + $valtozas)];
     }
 
     public function maradek(string $eszkoz): int
@@ -46,6 +55,9 @@ final class Szavazatok
             return false;
         }
         if (isset($this->leadott[$azon][$eszkoz])) {
+            if ($this->leadott[$azon][$eszkoz] === $this->ma()) {
+                $this->szamol($eszkoz, -1);
+            }
             unset($this->leadott[$azon][$eszkoz]);
             return true;
         }
@@ -53,6 +65,7 @@ final class Szavazatok
             return false;
         }
         $this->leadott[$azon][$eszkoz] = $this->ma();
+        $this->szamol($eszkoz, 1);
         return true;
     }
 

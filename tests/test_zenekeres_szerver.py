@@ -123,6 +123,18 @@ def test_szavazat_napi_korlat_es_kozzetetel_csak_valtozaskor(sz, monkeypatch):
     assert "nyilvanos" not in kuldott[-1]()
 
 
+def test_lejatszott_szam_szavazata_nem_jar_vissza(sz):
+    sz._kesz({"uj": [{"azon": f"a{i}", "szoveg": f"Szám {i}", "eszkoz": f"k{i}"} for i in range(6)]}, [])
+    for k in sz.v.keresek.lista:
+        k.yt, k.cim, k.allapot = k.azon, k.szoveg, "elfogadva"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": i + 1, "azon": f"a{i}", "eszkoz": "s"} for i in range(5)]}, [])
+    for k in sz.v.keresek.lista[:5]:
+        k.allapot = "szol"
+    sz._kesz({"uj": [], "szavazatok_uj": [{"id": 6, "azon": "a5", "eszkoz": "s"}]}, [])
+    assert sz.szavazatok.szavaztam("s") == []
+    assert sz._nyilvanos()["eszkozok"]["s"]["szavazat_maradek"] == 0
+
+
 def test_ugyanaz_az_azonosito_ketszer_nem(sz):
     k = Keresek()
     k.uj("Queen", "", "e", "ip", 3, [], azon="x")

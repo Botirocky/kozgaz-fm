@@ -6,6 +6,7 @@ const GEP_ELAVULT_MP = 90;
 const GEP_IRAS_MP = 30;
 const ATADATLAN_LEJAR_MP = 7200;
 const MEGORZES_NAP = 2;
+const ALIAS_MEGORZES_NAP = 60;
 const IDOZONA = "Europe/Budapest";
 const YOUTUBE_GAZDAK = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
 const ERVENYES_ALLAPOTOK = ["kereses", "varakozik", "elfogadva", "szol", "elutasitva", "levett"];
@@ -81,6 +82,37 @@ function youtubeEllenoriz(szoveg) {
   if (!["http:", "https:"].includes(url.protocol) || !YOUTUBE_GAZDAK.includes(url.hostname.toLowerCase())) {
     throw hibas;
   }
+}
+
+function ipTartomany(ip) {
+  if (!ip.includes(":")) {
+    return ip;
+  }
+  const [eleje, vege = ""] = ip.toLowerCase().split("::");
+  const a = eleje ? eleje.split(":") : [];
+  const b = vege ? vege.split(":") : [];
+  const teljes = [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return `${teljes.slice(0, 4).map((r) => r.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+async function eszkozFeloldas(db, fejlec, ujj, ip) {
+  const kulcsok = [await sha256(`kulso:${fejlec}`)];
+  if (/^[0-9a-f]{64}$/.test(ujj) && ip) {
+    kulcsok.push(await sha256(`ujj:${ujj}|${ipTartomany(ip)}`));
+  }
+  const talalt = await db.prepare(`SELECT kulcs, eszkoz FROM eszkoz_alias WHERE kulcs IN (${kulcsok.map(() => "?").join(",")})`)
+    .bind(...kulcsok).all();
+  const terkep = new Map(talalt.results.map((r) => [r.kulcs, r.eszkoz]));
+  const eszkoz = kulcsok.map((k) => terkep.get(k)).find(Boolean) || kulcsok[0];
+  const t = most();
+  await db.batch(kulcsok.map((k) => db.prepare(`INSERT INTO eszkoz_alias (kulcs, eszkoz, ido) VALUES (?, ?, ?)
+    ON CONFLICT(kulcs) DO UPDATE SET ido = excluded.ido`).bind(k, eszkoz, t)));
+  return eszkoz;
+}
+
+function orszagEngedett(request, env) {
+  const lista = String(env.KFM_ORSZAGOK ?? "HU").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+  return lista.includes("*") || lista.includes(String(request.cf?.country || "").toUpperCase());
 }
 
 async function ertek(db, kulcs, alap) {
@@ -250,6 +282,7 @@ async function lejartTakaritas(db) {
   await db.batch([
     db.prepare("DELETE FROM keresek WHERE ido < ?").bind(t - MEGORZES_NAP * 86400),
     db.prepare("DELETE FROM szavazat_esemenyek WHERE ido < ?").bind(t - 86400),
+    db.prepare("DELETE FROM eszkoz_alias WHERE ido < ?").bind(t - ALIAS_MEGORZES_NAP * 86400),
     db.prepare(`UPDATE keresek SET allapot = 'elutasitva', allapot_nev = 'Elutasítva',
       ok = 'A rádió nem tudta feldolgozni, próbáld újra.' WHERE allapot = 'kereses' AND ido < ?`).bind(t - ATADATLAN_LEJAR_MP),
   ]);
@@ -403,18 +436,22 @@ async function kezel(request, env) {
     const cors = kulso ? {
       "Access-Control-Allow-Origin": kulso,
       "Vary": "Origin",
-      "Access-Control-Allow-Headers": "Content-Type, X-Kozgaz-FM, X-Kozgaz-FM-Eszkoz",
+      "Access-Control-Allow-Headers": "Content-Type, X-Kozgaz-FM, X-Kozgaz-FM-Eszkoz, X-Kozgaz-FM-Ujj",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Max-Age": "600",
     } : {};
     if (modszer === "OPTIONS") {
       return new Response(null, { status: 204, headers: { ...BIZTONSAGI, ...cors } });
     }
+    if (!orszagEngedett(request, env)) {
+      return hiba(403, "not_hungary", "A zenekérés csak magyarországi internetről érhető el. Ha VPN-t használsz, kapcsold ki.", cors);
+    }
     const fejlec = request.headers.get("X-Kozgaz-FM-Eszkoz") || "";
     if (!/^[0-9a-f]{64}$/.test(fejlec)) {
       return hiba(400, "bad_device", "Hibás kérés.", cors);
     }
-    const eszkoz = await sha256(`kulso:${fejlec}`);
+    const ip = request.headers.get("CF-Connecting-IP") || "";
+    const eszkoz = await eszkozFeloldas(db, fejlec, request.headers.get("X-Kozgaz-FM-Ujj") || "", ip);
     try {
       if (modszer === "GET") {
         return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
@@ -430,8 +467,7 @@ async function kezel(request, env) {
         await szavaz(db, eszkoz, adat.szavaz);
         return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
       }
-      const ip = request.headers.get("CF-Connecting-IP") || "ismeretlen";
-      await ujKeres(db, eszkoz, ip, adat.szoveg ?? "", adat.nev ?? "");
+      await ujKeres(db, eszkoz, ip || "ismeretlen", adat.szoveg ?? "", adat.nev ?? "");
       return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
     } catch (e) {
       if (e instanceof KeresHiba) {

@@ -115,6 +115,7 @@ UTVONALAK = {
     ("POST", "/api/v1/zenekeres/szam-tiltas"): "zenekeres_szam_tiltas",
     ("POST", "/api/v1/zenekeres/telefon-tiltas"): "zenekeres_telefon_tiltas",
     ("DELETE", "/api/v1/zenekeres/telefon-tiltas"): "zenekeres_telefon_feloldas",
+    ("POST", "/api/v1/zenekeres/ip-tiltas"): "zenekeres_ip_tiltas",
     ("POST", "/api/v1/zene/tiltas"): "zene_tiltas",
     ("DELETE", "/api/v1/zene/tiltas"): "zene_tiltas_feloldas",
 }
@@ -548,7 +549,7 @@ class WebMuveletek(_Fosszal):
             "sablonok": list(b.bemondas_sablonok),
             "zenekeres": {"aktiv": b.zenekeres, "auto": b.zenekeres_auto,
                           "keresek": [k.admin() for k in v.keresek.fuggo()],
-                          "mai": [{**k.admin(), "telefon_tiltva": v.telefon_tiltott(k.eszkoz)}
+                          "mai": [{**k.admin(), "telefon_tiltva": v.telefon_tiltott(k.eszkoz, k.ip)}
                                   for k in v.keresek.mai()[:MAI_KERESEK]],
                           "tiltott_szamok": [{"azon": t.azon, "cim": t.cim, "ido": t.ido} for t in b.tiltott_szamok],
                           "tiltott_telefonok": [{"kulcs": t.kulcs, "nev": t.nev, "ig": t.ig}
@@ -746,6 +747,10 @@ class WebMuveletek(_Fosszal):
 
     def zenekeres_telefon_tiltas(self, adat: dict, ip: str) -> dict:
         self.v.zenekeres_telefon_tiltas(self._szoveg_mezo(adat, "azon"), f"webpanel, {ip}")
+        return self.allapot()
+
+    def zenekeres_ip_tiltas(self, adat: dict, ip: str) -> dict:
+        self.v.zenekeres_ip_tiltas(self._szoveg_mezo(adat, "azon"), f"webpanel, {ip}")
         return self.allapot()
 
     def zenekeres_telefon_feloldas(self, adat: dict, ip: str) -> dict:

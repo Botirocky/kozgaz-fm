@@ -107,8 +107,7 @@ function feladat(string $nev, array $a): mixed
             return $ut;
         case 'kert_mp3':
             $mappa = rtrim((string)$a['mappa'], '/');
-            $nev = trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[<>:"\/\\\\|?*\x00-\x1f]/u', '', (string)$a['cim'])), ' .');
-            $cel = $mappa . '/' . (mb_substr($nev, 0, 120) ?: 'Kért szám') . '.mp3';
+            $cel = $mappa . '/' . YouTube::kertFajlnev((string)$a['cim']);
             if (is_file($cel)) {
                 return null;
             }

@@ -116,6 +116,13 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.21.0
+- Song requests use less bandwidth: an accepted request is played from a local file when the same song is already in the request MP3 archive or in a music folder; YouTube is only used when there is no local copy.
+- Song requests only from Hungary: the request page and voting answer only Hungarian internet connections, so a VPN does not get around the limits.
+- Limits per person, not per browser: a device is recognised by its saved ID and by a device fingerprint together with its network, so clearing the browser or switching network does not give 3 new requests or new votes.
+- Votes: a vote is not given back when the voted song has played, so nobody can vote more than 5 times a day.
+- Moderation: besides a phone, an IP address can also be blocked for a week (for mobile IPv6 the whole /64 network).
+
 ### 1.20.1
 - Volume levelling: a downloaded YouTube song is measured right after the download, so it already plays at the right loudness the first time (desktop and web).
 

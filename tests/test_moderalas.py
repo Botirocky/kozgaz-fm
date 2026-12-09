@@ -14,7 +14,7 @@ from kozgaz_fm.hang import Szam, ZeneLejatszo
 from kozgaz_fm.tartalek import szinkron_adat, szinkron_alkalmaz
 from kozgaz_fm.vezerlo import Vezerlo
 from kozgaz_fm.webpanel import ESZKOZ_SUTI, Panel, WebMuveletek
-from kozgaz_fm.zenekeres import TELEFON_TILTAS_NAP, Keresek, KeresHiba, telefon_kulcs
+from kozgaz_fm.zenekeres import TELEFON_TILTAS_NAP, Keresek, KeresHiba, ip_kulcs, telefon_kulcs
 
 CSRF = {"x-kozgaz-fm": "1", "host": "panel.local:8080"}
 
@@ -33,6 +33,8 @@ class Modvezerlo:
     szam_feloldas = Vezerlo.szam_feloldas
     zenekeres_levesz = Vezerlo.zenekeres_levesz
     zenekeres_telefon_tiltas = Vezerlo.zenekeres_telefon_tiltas
+    zenekeres_ip_tiltas = Vezerlo.zenekeres_ip_tiltas
+    _tiltas = Vezerlo._tiltas
     telefon_feloldas = Vezerlo.telefon_feloldas
 
     class _Jel:
@@ -175,6 +177,20 @@ def test_telefon_tiltas_torli_a_fuggoket_es_tilt(v):
     assert t.ig == (date.today() + timedelta(days=TELEFON_TILTAS_NAP)).isoformat()
 
 
+def test_ip_tiltas_mas_telefonra_is_vonatkozik(v):
+    a = _kert(v, "a")
+    v.zenekeres_ip_tiltas(a, "teszt")
+    assert v.telefon_tiltott("barmi", "10.0.0.5") and not v.telefon_tiltott("barmi", "10.0.0.6")
+    assert v.b.tiltott_telefonok[0].nev.startswith("IP 10.0.0.5")
+    assert v.keresek.keres(a).allapot == "levett"
+
+
+def test_ipv6_tiltas_a_64_es_tartomanyra_szol():
+    assert ip_kulcs("2001:db8:1:2::5") == ip_kulcs("2001:db8:1:2:ffff::9")
+    assert ip_kulcs("2001:db8:1:3::5") != ip_kulcs("2001:db8:1:2::5")
+    assert ip_kulcs("szerver") == ""
+
+
 def test_telefon_nyers_azonositoja_nem_tarolodik(v):
     a = _kert(v, "a", eszkoz="titkos-suti-ertek")
     v.zenekeres_telefon_tiltas(a)
@@ -261,6 +277,7 @@ def api(v):
     ("POST", "/api/v1/zenekeres/szam-tiltas"),
     ("POST", "/api/v1/zenekeres/telefon-tiltas"),
     ("DELETE", "/api/v1/zenekeres/telefon-tiltas"),
+    ("POST", "/api/v1/zenekeres/ip-tiltas"),
 ])
 def test_moderalas_bejelentkezes_nelkul_tilos(api, metodus, ut):
     p, _ = api

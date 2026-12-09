@@ -872,12 +872,15 @@ const Zene = {
         k.yt_van ? el('button', { class: 'gomb kicsi', text: 'Szám tiltása', onclick: () => muvelet('POST', '/api/v1/zenekeres/szam-tiltas', { azon: k.azon }, 'Szám letiltva') }) : null,
         !k.telefon_tiltva ? el('button', { class: 'gomb kicsi veszely', text: 'Telefon tiltása (7 nap)', onclick: async () => {
           if (await megerosit('Telefon tiltása', 'Erről a telefonról 7 napig nem lehet számot kérni, és a sorban lévő kérései is kikerülnek.', 'Tiltás', 'veszely')) muvelet('POST', '/api/v1/zenekeres/telefon-tiltas', { azon: k.azon }, 'Telefon letiltva');
-        } }) : el('span', { class: 'jel piros', text: 'telefon tiltva' })))));
+        } }) : el('span', { class: 'jel piros', text: 'tiltva' }),
+        !k.telefon_tiltva && k.ip ? el('button', { class: 'gomb kicsi veszely', text: 'IP tiltása (7 nap)', onclick: async () => {
+          if (await megerosit('IP-cím tiltása', `Erről az IP-címről (${k.ip}) 7 napig senki nem kérhet számot, és a sorban lévő kérései is kikerülnek.`, 'Tiltás', 'veszely')) muvelet('POST', '/api/v1/zenekeres/ip-tiltas', { azon: k.azon }, 'IP-cím letiltva');
+        } }) : null))));
     this.moderalas.replaceChildren(el('h2', { text: 'Moderálás' }),
       el('h3', { text: 'Mai kérések' }), zk.mai.length ? el('table', { class: 'tabla' }, el('thead', {}, el('tr', {}, ['Idő', 'Kérés', 'Állapot', ''].map((t) => el('th', { text: t })))), el('tbody', {}, sorok)) : el('p', { class: 'halvany', text: 'Ma még nem jött kérés.' }),
       el('h3', { text: 'Letiltott számok', style: 'margin-top:14px' }), zk.tiltott_szamok.length ? el('div', { class: 'lista' }, zk.tiltott_szamok.map((t) => el('div', { class: 'lista-elem' },
         el('span', { class: 'noveszt', text: t.cim }), el('span', { class: 'halvany', text: t.ido }), el('button', { class: 'gomb kicsi', text: 'Feloldás', onclick: () => muvelet('DELETE', '/api/v1/zene/tiltas', { azon: t.azon }, 'Tiltás feloldva') })))) : el('p', { class: 'halvany', text: 'Nincs letiltott szám.' }),
-      el('h3', { text: 'Letiltott telefonok', style: 'margin-top:14px' }), zk.tiltott_telefonok.length ? el('div', { class: 'lista' }, zk.tiltott_telefonok.map((t) => el('div', { class: 'lista-elem' },
+      el('h3', { text: 'Letiltott telefonok és IP-címek', style: 'margin-top:14px' }), zk.tiltott_telefonok.length ? el('div', { class: 'lista' }, zk.tiltott_telefonok.map((t) => el('div', { class: 'lista-elem' },
         el('span', { class: 'noveszt', text: t.nev || 'névtelen' }), el('span', { class: 'halvany', text: `${t.ig}-ig` }), el('button', { class: 'gomb kicsi', text: 'Feloldás', onclick: () => muvelet('DELETE', '/api/v1/zenekeres/telefon-tiltas', { kulcs: t.kulcs }, 'Tiltás feloldva') })))) : el('p', { class: 'halvany', text: 'Nincs letiltott telefon.' }));
   },
 };

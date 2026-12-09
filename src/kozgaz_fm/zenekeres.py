@@ -1,7 +1,8 @@
-__lazy_modules__ = ["hashlib", "secrets", "collections.abc", "dataclasses", "datetime", "urllib.parse",
+__lazy_modules__ = ["hashlib", "ipaddress", "secrets", "collections.abc", "dataclasses", "datetime", "urllib.parse",
                     "kozgaz_fm.szuro"]
 
 import hashlib
+import ipaddress
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -64,6 +65,16 @@ class Keres:
 
 def telefon_kulcs(eszkoz: str) -> str:
     return hashlib.sha256(eszkoz.encode()).hexdigest()[:32]
+
+
+def ip_kulcs(ip: str) -> str:
+    try:
+        cim = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return ""
+    if cim.version == 6:
+        return "ip:" + telefon_kulcs(str(ipaddress.ip_network(f"{cim}/64", strict=False)))
+    return "ip:" + telefon_kulcs(str(cim))
 
 
 def youtube_cel(szoveg: str) -> str:
@@ -225,13 +236,18 @@ class Szavazatok:
     def __init__(self, ido: Callable[[], datetime] = datetime.now) -> None:
         self._ido = ido
         self.leadott: dict[str, dict[str, str]] = {}
+        self.napi: dict[str, tuple[str, int]] = {}
 
     def _ma(self) -> str:
         return self._ido().date().isoformat()
 
     def mai(self, eszkoz: str) -> int:
-        ma = self._ma()
-        return sum(1 for e in self.leadott.values() if e.get(eszkoz) == ma)
+        nap, db = self.napi.get(eszkoz, ("", 0))
+        return db if nap == self._ma() else 0
+
+    def _szamol(self, eszkoz: str, valtozas: int) -> None:
+        self.napi = {e: n for e, n in self.napi.items() if n[0] == self._ma()}
+        self.napi[eszkoz] = (self._ma(), max(0, self.mai(eszkoz) + valtozas))
 
     def maradek(self, eszkoz: str) -> int:
         return max(0, NAPI_SZAVAZAT - self.mai(eszkoz))
@@ -248,11 +264,13 @@ class Szavazatok:
             return False
         e = self.leadott.setdefault(azon, {})
         if eszkoz in e:
-            del e[eszkoz]
+            if e.pop(eszkoz) == self._ma():
+                self._szamol(eszkoz, -1)
             return True
         if self.maradek(eszkoz) <= 0:
             return False
         e[eszkoz] = self._ma()
+        self._szamol(eszkoz, 1)
         return True
 
     def szamok(self) -> dict[str, int]:

@@ -70,6 +70,7 @@ final class Api
         'POST /api/v1/zenekeres/szam-tiltas' => ['azonParancs:zenekeres_szam_tiltas', false],
         'POST /api/v1/zenekeres/telefon-tiltas' => ['azonParancs:zenekeres_telefon_tiltas', false],
         'DELETE /api/v1/zenekeres/telefon-tiltas' => ['telefonFeloldas', false],
+        'POST /api/v1/zenekeres/ip-tiltas' => ['azonParancs:zenekeres_ip_tiltas', false],
         'POST /api/v1/zene/tiltas' => ['parancs:zene_tiltas', false],
         'DELETE /api/v1/zene/tiltas' => ['azonParancs:zene_tiltas_feloldas', false],
         'POST /api/v1/kilepes' => ['kilepes', false],

@@ -205,9 +205,12 @@ Minden művelet bekerül a naplóba, a tiltások pedig feloldhatók.
 - **Szám tiltása:** a szám minden forrásból kimarad, és nem kérhető, amíg fel nem oldod. A cím is számít, ezért
   ugyanannak a számnak egy másik feltöltése is kiesik, ha a címe az előadóval együtt ugyanaz.
 - **Telefon tiltása:** az adott telefon egy hétig nem kérhet, a függő és sorban álló kérései törlődnek.
+- **IP tiltása:** egy hétig erről az IP-címről senki nem kérhet (mobilos IPv6-nál a teljes /64-es tartomány). Óvatosan:
+  egy iskolai vagy szolgáltatói közös címmel mások is kizáródhatnak.
 
-A telefon tiltása a böngészőben tárolt azonosítón alapul, ezért a sütik törlésével vagy privát ablakkal megkerülhető. A
-hálózati címenkénti óránkénti korlát ettől még él. A tiltás feloldása után a már kivett szám a következő betöltéskor
+A telefont a böngészőben tárolt azonosító és egy eszköz-ujjlenyomat a hálózati címmel együtt azonosítja, ezért a
+böngésző törlése vagy egy másik hálózat önmagában nem ad új keretet. A kérőoldal csak magyarországi internetről érhető
+el, VPN-nel nem. A hálózati címenkénti óránkénti korlát ettől még él. A tiltás feloldása után a már kivett szám a következő betöltéskor
 kerül vissza a listába. A tartalékgép átveszi a letiltott számokat, a letiltott telefonokat nem.
 
 ### Spotify összekapcsolása (egyszer kell)

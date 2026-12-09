@@ -34,12 +34,12 @@ final class Allapot
         return $lista;
     }
 
-    public static function telefonTiltott(array $b, string $eszkoz): bool
+    public static function telefonTiltott(array $b, string $eszkoz, string $ip = ''): bool
     {
         $ma = date('Y-m-d');
-        $kulcs = Zenekeres::telefonKulcs($eszkoz);
+        $kulcsok = array_filter([Zenekeres::telefonKulcs($eszkoz), Zenekeres::ipKulcs($ip)]);
         foreach ($b['tiltott_telefonok'] as $t) {
-            if ($t['kulcs'] === $kulcs && $t['ig'] >= $ma) {
+            if (in_array($t['kulcs'], $kulcsok, true) && $t['ig'] >= $ma) {
                 return true;
             }
         }
@@ -135,7 +135,7 @@ final class Allapot
             $allapot['zenekeres'] = [
                 'aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'],
                 'keresek' => array_map([Zenekeres::class, 'admin'], $keresek->fuggo()),
-                'mai' => array_map(static fn($k) => Zenekeres::admin($k) + ['telefon_tiltva' => self::telefonTiltott($b, $k['eszkoz'])],
+                'mai' => array_map(static fn($k) => Zenekeres::admin($k) + ['telefon_tiltva' => self::telefonTiltott($b, $k['eszkoz'], $k['ip'])],
                     array_slice($keresek->mai(), 0, self::MAI_KERESEK)),
                 'tiltott_szamok' => array_map(static fn($t) => ['azon' => $t['azon'], 'cim' => $t['cim'], 'ido' => $t['ido']], $b['tiltott_szamok']),
                 'tiltott_telefonok' => array_values(array_map(static fn($t) => ['kulcs' => $t['kulcs'], 'nev' => $t['nev'], 'ig' => $t['ig']],

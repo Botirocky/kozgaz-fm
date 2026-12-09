@@ -1,5 +1,5 @@
 __lazy_modules__ = ["re", "subprocess", "sys", "unicodedata", "pathlib", "kozgaz_fm.hangossag", "kozgaz_fm.utvonalak",
-                    "kozgaz_fm.youtube"]
+                    "kozgaz_fm.youtube", "kozgaz_fm.sajat_hangok"]
 
 import re
 import subprocess
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from kozgaz_fm import youtube
 from kozgaz_fm.hangossag import ffmpeg_ut
+from kozgaz_fm.sajat_hangok import HANGFAJLOK
 from kozgaz_fm.utvonalak import gyorsitotar_mappa
 
 
@@ -21,6 +22,27 @@ def fajlnev(cim: str) -> str:
     tiszta = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", tiszta)
     tiszta = re.sub(r"\s+", " ", tiszta).strip(" .")
     return (tiszta[:120] or "Kért szám") + ".mp3"
+
+
+def _kulcs(cim: str) -> frozenset[str]:
+    return frozenset(youtube._szavak(youtube.radio_alap_cim(cim)))
+
+
+def helyi_talalat(cim: str, mappak: list[Path]) -> Path | None:
+    kulcs = _kulcs(cim)
+    if not kulcs:
+        return None
+    for mappa in mappak:
+        pontos = mappa / fajlnev(cim)
+        if pontos.is_file():
+            return pontos
+    for mappa in mappak:
+        if not mappa.is_dir():
+            continue
+        for ut in mappa.rglob("*"):
+            if ut.suffix.lower() in HANGFAJLOK and _kulcs(ut.stem) == kulcs and ut.is_file():
+                return ut
+    return None
 
 
 def mentes(yt: str, cim: str, mappa: Path) -> Path | None:

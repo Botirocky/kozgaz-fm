@@ -22,7 +22,7 @@ class ModeralasKartya(Kartya):
         super().__init__("Moderálás")
         self.v = v
         self.add(cimke("Ha valami mégsem való a folyosóra: a most szóló szám egy gombbal letiltható, a kért szám "
-                       "levehető a sorból, a visszaélő telefon pedig egy hétre kizárható. A letiltott számok "
+                       "levehető a sorból, a visszaélő telefon vagy IP-cím pedig egy hétre kizárható. A letiltott számok "
                        "minden forrásból kimaradnak, és nem kérhetők újra, amíg fel nem oldod a tiltást.",
                        "halvany", sortores=True))
         self.most = gomb("A most szóló szám tiltása", "kuka", tipp="Azonnal a következő számra lép")
@@ -36,9 +36,11 @@ class ModeralasKartya(Kartya):
         tiltas.clicked.connect(lambda: self._valasztott(self.mai, v.zenekeres_szam_tiltas))
         telefon = gomb("Telefon tiltása", tipp="Egy hétig nem kérhet számot, a függő kérései is törlődnek")
         telefon.clicked.connect(lambda: self._valasztott(self.mai, v.zenekeres_telefon_tiltas))
+        ip = gomb("IP tiltása", tipp="Egy hétig erről az IP-címről senki nem kérhet számot")
+        ip.clicked.connect(lambda: self._valasztott(self.mai, v.zenekeres_ip_tiltas))
         self.add(cimke("Mai kérések", "alcim"))
         self.add(self.mai)
-        self.add(sor(levetel, tiltas, telefon, None))
+        self.add(sor(levetel, tiltas, telefon, ip, None))
         self.szamok = QListWidget()
         self.szamok.setMaximumHeight(110)
         szam_feloldas = gomb("Feloldás")
@@ -50,7 +52,7 @@ class ModeralasKartya(Kartya):
         self.telefonok.setMaximumHeight(90)
         telefon_feloldas = gomb("Feloldás")
         telefon_feloldas.clicked.connect(lambda: self._valasztott(self.telefonok, v.telefon_feloldas))
-        self.add(cimke("Letiltott telefonok", "alcim"))
+        self.add(cimke("Letiltott telefonok és IP-címek", "alcim"))
         self.add(self.telefonok)
         self.add(sor(telefon_feloldas, None))
         v.keresek_valtoztak.connect(self.frissit)
@@ -79,8 +81,8 @@ class ModeralasKartya(Kartya):
         mai = []
         for k in v.keresek.mai():
             allapot = ALLAPOT_NEVEK.get(k.allapot, k.allapot)
-            telefon = "telefon letiltva" if v.telefon_tiltott(k.eszkoz) else ""
-            reszletek = " · ".join(x for x in (f"{k.ido:%H:%M}", k.nev, allapot, k.ok, telefon) if x)
+            telefon = "letiltva" if v.telefon_tiltott(k.eszkoz, k.ip) else ""
+            reszletek = " · ".join(x for x in (f"{k.ido:%H:%M}", k.nev, k.ip, allapot, k.ok, telefon) if x)
             mai.append((f"{k.cim or k.szoveg}\n{reszletek}", k.azon))
         self._tolt(self.mai, mai, "Ma még nem érkezett kérés.")
         self._tolt(self.szamok, [(f"{t.cim} · {t.ido}", t.azon) for t in v.b.tiltott_szamok],

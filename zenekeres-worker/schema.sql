@@ -27,3 +27,9 @@ CREATE TABLE IF NOT EXISTS szavazat_esemenyek (
 );
 CREATE INDEX IF NOT EXISTS szavazat_esemenyek_eszkoz ON szavazat_esemenyek (eszkoz);
 DROP TABLE IF EXISTS szavazatok;
+CREATE TABLE IF NOT EXISTS eszkoz_alias (
+    kulcs TEXT PRIMARY KEY,
+    eszkoz TEXT NOT NULL,
+    ido INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS eszkoz_alias_ido ON eszkoz_alias (ido);

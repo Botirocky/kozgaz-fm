@@ -5,16 +5,53 @@ const API = `${SZERVER}/api/zenekeres`;
 const FOLYAMATBAN = ["kereses", "varakozik", "elfogadva"];
 const MAX_POTTY = 8;
 
+const hexa = (puffer) => Array.from(new Uint8Array(puffer), (b) => b.toString(16).padStart(2, "0")).join("");
+
 function eszkozAzon() {
   let azon = "";
   try { azon = localStorage.getItem("kfm-eszkoz") || ""; } catch { azon = ""; }
-  if (!/^[0-9a-f]{64}$/.test(azon)) {
-    const bajtok = new Uint8Array(32);
-    crypto.getRandomValues(bajtok);
-    azon = Array.from(bajtok, (b) => b.toString(16).padStart(2, "0")).join("");
-    try { localStorage.setItem("kfm-eszkoz", azon); } catch { }
-  }
+  if (!/^[0-9a-f]{64}$/.test(azon)) azon = (document.cookie.match(/(?:^|; )kfm-eszkoz=([0-9a-f]{64})/) || [])[1] || "";
+  if (!/^[0-9a-f]{64}$/.test(azon)) azon = hexa(crypto.getRandomValues(new Uint8Array(32)));
+  try { localStorage.setItem("kfm-eszkoz", azon); } catch { }
+  document.cookie = `kfm-eszkoz=${azon}; max-age=31536000; path=/; SameSite=Lax; Secure`;
   return azon;
+}
+
+function rajzJel() {
+  const jelek = [];
+  try {
+    const v = document.createElement("canvas");
+    v.width = 240;
+    v.height = 60;
+    const c = v.getContext("2d");
+    c.textBaseline = "top";
+    c.font = "16px Arial";
+    c.fillStyle = "#f60";
+    c.fillRect(100, 1, 62, 20);
+    c.fillStyle = "#069";
+    c.fillText("Közgáz FM ✓ 🎵 Ωπ", 2, 15);
+    c.fillStyle = "rgba(102, 204, 0, 0.7)";
+    c.fillText("Közgáz FM ✓ 🎵 Ωπ", 4, 17);
+    jelek.push(v.toDataURL());
+  } catch { jelek.push("-"); }
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const info = gl && gl.getExtension("WEBGL_debug_renderer_info");
+    jelek.push(info ? `${gl.getParameter(info.UNMASKED_VENDOR_WEBGL)}|${gl.getParameter(info.UNMASKED_RENDERER_WEBGL)}` : "-");
+  } catch { jelek.push("-"); }
+  return jelek;
+}
+
+let ujjlenyomat = null;
+function ujjAzon() {
+  if (!ujjlenyomat) {
+    const n = navigator;
+    const adat = [n.userAgent, (n.languages || []).join(","), n.platform, n.hardwareConcurrency, n.deviceMemory, n.maxTouchPoints,
+      screen.width, screen.height, screen.colorDepth, devicePixelRatio, Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...rajzJel()].join("§");
+    ujjlenyomat = crypto.subtle.digest("SHA-256", new TextEncoder().encode(adat)).then(hexa).catch(() => "");
+  }
+  return ujjlenyomat;
 }
 const $ = (id) => document.getElementById(id);
 let uzenetIdozito = null;
@@ -32,7 +69,9 @@ function elem(nev, osztaly, szoveg) {
 }
 
 async function keres(metodus, adat) {
+  const ujj = await ujjAzon();
   const opciok = { method: metodus, headers: { "X-Kozgaz-FM": "1", "X-Kozgaz-FM-Eszkoz": eszkozAzon() }, credentials: "omit", cache: "no-store" };
+  if (ujj) opciok.headers["X-Kozgaz-FM-Ujj"] = ujj;
   if (adat !== undefined) {
     opciok.headers["Content-Type"] = "application/json";
     opciok.body = JSON.stringify(adat);

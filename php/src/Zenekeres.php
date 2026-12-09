@@ -56,6 +56,18 @@ final class Zenekeres
         return substr(hash('sha256', $eszkoz), 0, 32);
     }
 
+    public static function ipKulcs(string $ip): string
+    {
+        $bin = @inet_pton(trim($ip));
+        if ($bin === false) {
+            return '';
+        }
+        if (strlen($bin) === 16) {
+            return 'ip:' . self::telefonKulcs(inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8)) . '/64');
+        }
+        return 'ip:' . self::telefonKulcs(inet_ntop($bin));
+    }
+
     public static function youtubeCel(string $szoveg): string
     {
         $szoveg = trim($szoveg);

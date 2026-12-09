@@ -198,6 +198,43 @@ final class YouTube
         return array_values(array_filter(preg_split('/[^a-z0-9]+/', Szuro::egyszerusit($szoveg)) ?: [], 'strlen'));
     }
 
+    public static function kertFajlnev(string $cim): string
+    {
+        $nev = trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[<>:"\/\\\\|?*\x00-\x1f]/u', '', $cim)), ' .');
+        return (mb_substr($nev, 0, 120) ?: 'Kért szám') . '.mp3';
+    }
+
+    public static function helyiTalalat(string $cim, array $mappak): ?string
+    {
+        $kulcs = static function (string $s): string {
+            $szavak = array_unique(self::szavak(self::radioAlapCim($s)));
+            sort($szavak);
+            return implode(' ', $szavak);
+        };
+        $keresett = $kulcs($cim);
+        if ($keresett === '') {
+            return null;
+        }
+        foreach ($mappak as $mappa) {
+            if (is_file($pontos = rtrim($mappa, '/') . '/' . self::kertFajlnev($cim))) {
+                return $pontos;
+            }
+        }
+        foreach ($mappak as $mappa) {
+            if (!is_dir($mappa)) {
+                continue;
+            }
+            $bejaro = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($mappa, \FilesystemIterator::SKIP_DOTS));
+            foreach ($bejaro as $f) {
+                if ($f->isFile() && in_array(strtolower($f->getExtension()), SajatHangok::HANGFAJLOK, true)
+                    && $kulcs($f->getBasename('.' . $f->getExtension())) === $keresett) {
+                    return $f->getPathname();
+                }
+            }
+        }
+        return null;
+    }
+
     public static function radioAlapCim(string $cim): string
     {
         return implode(' ', preg_split('/\s+/u', trim((string)preg_replace(self::CIM_ZAJ, ' ', $cim)), -1, PREG_SPLIT_NO_EMPTY) ?: []);

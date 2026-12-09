@@ -21,3 +21,16 @@ def test_mentes_mp3(tmp_path, monkeypatch):
     ut = kert_mentes.mentes("abcdefghijk", "Próba – Dal", cel)
     assert ut == cel / "Próba – Dal.mp3" and ut.stat().st_size > 1000
     assert kert_mentes.mentes("abcdefghijk", "Próba – Dal", cel) is None
+
+
+def test_helyi_talalat_archivumbol_es_zenemappabol(tmp_path):
+    archiv, zenek = tmp_path / "kert", tmp_path / "Zenék"
+    (zenek / "magyar").mkdir(parents=True)
+    archiv.mkdir()
+    (zenek / "magyar" / "Wellhello - Apuveded.mp3").write_bytes(b"x")
+    (archiv / kert_mentes.fajlnev("Valaki - Dal (Official Video)")).write_bytes(b"x")
+    assert kert_mentes.helyi_talalat("Valaki - Dal (Official Video)", [archiv, zenek]).parent == archiv
+    assert kert_mentes.helyi_talalat("WELLHELLO - Apuveded (Official Music Video)", [archiv, zenek]).name == \
+        "Wellhello - Apuveded.mp3"
+    assert kert_mentes.helyi_talalat("Wellhello - Más szám", [archiv, zenek]) is None
+    assert kert_mentes.helyi_talalat("Bármi", [tmp_path / "nincs"]) is None

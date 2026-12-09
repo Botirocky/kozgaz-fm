@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use KozgazFM\Hatter;
 use KozgazFM\Szam;
+use KozgazFM\Szavazatok;
+use KozgazFM\YouTube;
 use KozgazFM\Vezerlo;
 use KozgazFM\Zenekeres;
 use KozgazFM\ZenekeresSzerver;
@@ -60,4 +62,42 @@ function teszt_zenekeres_szerver_szavazas_a_gepen(): void
     igaz(isset($adat['nyilvanos']));
     (new ReflectionMethod($sz, 'kesz'))->invoke($sz, ['uj' => []], [], $nyJson);
     igaz(!isset($kuldendo->invoke($sz, [], $nyJson)['nyilvanos']));
+}
+
+function teszt_lejatszott_szam_szavazata_nem_jar_vissza(): void
+{
+    $k = new Zenekeres();
+    $ma = date('Y-m-d') . 'T10:00:00+01:00';
+    for ($i = 0; $i < 6; $i++) {
+        $k->lista[] = ['azon' => "a{$i}", 'szoveg' => 'x', 'cim' => 'x', 'allapot' => 'elfogadva', 'ok' => '', 'ido' => $ma, 'yt' => "y{$i}", 'eszkoz' => "k{$i}"];
+    }
+    $sz = new Szavazatok();
+    for ($i = 0; $i < 5; $i++) {
+        igaz($sz->valt("a{$i}", 's', $k));
+        $k->lista[$i]['allapot'] = 'szol';
+    }
+    $sz->takarit($k);
+    egyezik(0, $sz->maradek('s'));
+    igaz(!$sz->valt('a5', 's', $k));
+}
+
+function teszt_ip_kulcs_ipv6_tartomany(): void
+{
+    egyezik(Zenekeres::ipKulcs('2001:db8:1:2::5'), Zenekeres::ipKulcs('2001:db8:1:2:ffff::9'));
+    igaz(Zenekeres::ipKulcs('2001:db8:1:3::5') !== Zenekeres::ipKulcs('2001:db8:1:2::5'));
+    egyezik('', Zenekeres::ipKulcs('szerver'));
+    igaz(str_starts_with(Zenekeres::ipKulcs('10.0.0.5'), 'ip:'));
+}
+
+function teszt_helyi_talalat(): void
+{
+    $t = sys_get_temp_dir() . '/kfm-helyi-' . bin2hex(random_bytes(4));
+    mkdir("{$t}/kert", 0777, true);
+    mkdir("{$t}/zenek/magyar", 0777, true);
+    touch("{$t}/zenek/magyar/Wellhello - Apuveded.mp3");
+    touch("{$t}/kert/" . YouTube::kertFajlnev('Valaki - Dal (Official Video)'));
+    egyezik("{$t}/kert/Valaki - Dal (Official Video).mp3", YouTube::helyiTalalat('Valaki - Dal (Official Video)', ["{$t}/kert", "{$t}/zenek"]));
+    egyezik("{$t}/zenek/magyar/Wellhello - Apuveded.mp3", YouTube::helyiTalalat('WELLHELLO - Apuveded (Official Music Video)', ["{$t}/kert", "{$t}/zenek"]));
+    egyezik(null, YouTube::helyiTalalat('Wellhello - Más', ["{$t}/kert", "{$t}/zenek"]));
+    exec('rm -rf ' . escapeshellarg($t));
 }

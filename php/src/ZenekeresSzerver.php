@@ -109,6 +109,7 @@ final class ZenekeresSzerver
         foreach ($this->szavazatok->leadott as $e) {
             $eszkozok += array_fill_keys(array_map('strval', array_keys($e)), true);
         }
+        $eszkozok += array_fill_keys(array_map('strval', array_keys($this->szavazatok->napi)), true);
         ksort($eszkozok, SORT_STRING);
         $adat = [];
         foreach (array_keys($eszkozok) as $e) {

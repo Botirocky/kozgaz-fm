@@ -410,7 +410,8 @@ function moderalas(zk) {
     if (["elfogadva", "szol"].includes(k.allapot)) gombok.push(moderaloGomb("Levétel a sorból", "levetel", { azon: k.azon }));
     if (k.yt_van) gombok.push(moderaloGomb("Szám tiltása", "szam-tiltas", { azon: k.azon }));
     if (!k.telefon_tiltva) gombok.push(moderaloGomb("Telefon tiltása", "telefon-tiltas", { azon: k.azon }));
-    const meta = [k.ido, k.nev, k.allapot_nev, k.ok, k.telefon_tiltva ? "telefon letiltva" : ""].filter(Boolean).join(" · ");
+    if (!k.telefon_tiltva && k.ip) gombok.push(moderaloGomb("IP tiltása", "ip-tiltas", { azon: k.azon }));
+    const meta = [k.ido, k.nev, k.ip, k.allapot_nev, k.ok, k.telefon_tiltva ? "letiltva" : ""].filter(Boolean).join(" · ");
     return moderaloElem(k.cim || k.szoveg, meta, gombok);
   }));
   $("tiltott-szamok-blokk").hidden = !zk.tiltott_szamok.length;
@@ -488,6 +489,9 @@ document.addEventListener("click", (esemeny) => {
       break;
     case "telefon-tiltas":
       muvelet("POST", "/zenekeres/telefon-tiltas", { azon: gomb.dataset.azon }, "Telefon letiltva");
+      break;
+    case "ip-tiltas":
+      muvelet("POST", "/zenekeres/ip-tiltas", { azon: gomb.dataset.azon }, "IP-cím letiltva");
       break;
     case "szam-feloldas":
       muvelet("DELETE", "/zene/tiltas", { azon: gomb.dataset.azon }, "Tiltás feloldva");

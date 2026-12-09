@@ -123,7 +123,8 @@ class ZenekeresSzerver(QObject):
                       for k in self.v.keresek.lista
                       if k.azon in self._tavoli and k.allapot == "elfogadva" and k.cim),
                      key=lambda e: (e["hely"] == 0, e["hely"]))[:30]
-        eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v}
+        eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v} \
+            | set(self.szavazatok.napi)
         return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
                 "max_perc": b.zenekeres_max_perc, "szavazat_napi": NAPI_SZAVAZAT, "sor": sor,
                 "eszkozok": {e: {"maradek": self.v.keresek.maradek(e, b.zenekeres_napi),

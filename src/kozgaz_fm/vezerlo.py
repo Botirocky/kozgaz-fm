@@ -82,7 +82,7 @@ from kozgaz_fm.tartalek import Tartalek
 from kozgaz_fm.utvonalak import adat_mappa, eletjel_fajl, gyorsitotar_mappa, naplo_fajl
 from kozgaz_fm.webpanel import WebPanel
 from kozgaz_fm.zene_szinkron import FORRAS_NEV, ZeneSzinkron
-from kozgaz_fm.zenekeres import TELEFON_TILTAS_NAP, Keres, Keresek, KeresHiba, telefon_kulcs, youtube_cel
+from kozgaz_fm.zenekeres import TELEFON_TILTAS_NAP, Keres, Keresek, KeresHiba, ip_kulcs, telefon_kulcs, youtube_cel
 from kozgaz_fm.zenekeres_szerver import ZenekeresSzerver
 
 naplo = logging.getLogger(__name__)
@@ -786,7 +786,7 @@ class Vezerlo(QObject):
     def zenekeres_uj(self, szoveg: str, nev: str, eszkoz: str, ip: str, azon: str = "") -> Keres:
         if not self.b.zenekeres:
             raise KeresHiba("disabled", "A zenekérés most nincs bekapcsolva.")
-        if self.telefon_tiltott(eszkoz):
+        if self.telefon_tiltott(eszkoz, ip):
             raise KeresHiba("device_blocked", "Erről a telefonról most nem kérhetsz számot.")
         k = self.keresek.uj(szoveg, nev, eszkoz, ip, self.b.zenekeres_napi, self.b.zenekeres_tiltott, self.szuro,
                             azon)
@@ -872,12 +872,15 @@ class Vezerlo(QObject):
 
     def zenekeres_dontes(self, azon: str, elfogad: bool, ki: str = "") -> Keres:
         k = self.keresek.keres(azon)
-        if elfogad and k.allapot == "varakozik" and not self.zene.beszur(Szam(k.cim, yt=k.yt)):
+        helyi = self.kert_helyi(k.cim) if elfogad and k.allapot == "varakozik" else None
+        if elfogad and k.allapot == "varakozik" and not self.zene.beszur(Szam(k.cim, helyi, yt=k.yt)):
             raise KeresHiba("no_source", "A kért szám csak mappa, MP3 vagy YouTube forrás mellett játszható "
                                          "(Spotify mellett nem).")
         k = self.keresek.dont(azon, elfogad)
         self.log(f"Zenekérés {'elfogadva' if elfogad else 'elutasítva'}{f' ({ki})' if ki else ''}: {k.cim}")
-        if elfogad and k.yt and self.b.zenekeres_mp3:
+        if helyi:
+            self.log(f"Kért szám helyi fájlból, YouTube nélkül: {helyi}")
+        elif elfogad and k.yt and self.b.zenekeres_mp3:
             self.kert_mp3(k.yt, k.cim)
         if self.stat:
             self.stat.keres("elfogadva" if elfogad else "elutasitva")
@@ -897,6 +900,13 @@ class Vezerlo(QObject):
     def kert_mp3_mappa(self) -> Path:
         return Path(self.b.zenekeres_mp3_mappa) if self.b.zenekeres_mp3_mappa.strip() else kert_mentes.alap_mappa()
 
+    def kert_helyi(self, cim: str) -> Path | None:
+        mappak = [self.kert_mp3_mappa()] + [Path(f.cim) for f in self.b.forrasok if f.tipus == "mappa"]
+        try:
+            return kert_mentes.helyi_talalat(cim, mappak)
+        except OSError:
+            return None
+
     def kert_mp3(self, yt: str, cim: str) -> None:
         mappa = self.kert_mp3_mappa()
 
@@ -911,10 +921,10 @@ class Vezerlo(QObject):
         tiltott = self.b.tiltott_szamok
         self.zene.tiltott_beallitas({t.yt for t in tiltott if t.yt}, [t.cim for t in tiltott])
 
-    def telefon_tiltott(self, eszkoz: str) -> bool:
+    def telefon_tiltott(self, eszkoz: str, ip: str = "") -> bool:
         ma = date.today().isoformat()
-        kulcs = telefon_kulcs(eszkoz)
-        return any(t.kulcs == kulcs and t.ig >= ma for t in self.b.tiltott_telefonok)
+        kulcsok = {telefon_kulcs(eszkoz), ip_kulcs(ip)} - {""}
+        return any(t.kulcs in kulcsok and t.ig >= ma for t in self.b.tiltott_telefonok)
 
     def _szam_tiltas(self, cim: str, yt: str, ki: str) -> None:
         if not self.zene.tiltott_e(yt, cim):
@@ -961,18 +971,27 @@ class Vezerlo(QObject):
         self.keresek_valtoztak.emit()
 
     def zenekeres_telefon_tiltas(self, azon: str, ki: str = "") -> None:
+        self._tiltas(azon, ki, ip=False)
+
+    def zenekeres_ip_tiltas(self, azon: str, ki: str = "") -> None:
+        self._tiltas(azon, ki, ip=True)
+
+    def _tiltas(self, azon: str, ki: str, ip: bool) -> None:
         k = self.keresek.keres(azon)
-        kulcs = telefon_kulcs(k.eszkoz)
+        kulcs = ip_kulcs(k.ip) if ip else telefon_kulcs(k.eszkoz)
+        if not kulcs:
+            raise KeresHiba("conflict", "Ennél a kérésnél nincs ismert IP-cím.")
         ig = (date.today() + timedelta(days=TELEFON_TILTAS_NAP)).isoformat()
         ma = date.today().isoformat()
         self.b.tiltott_telefonok = [t for t in self.b.tiltott_telefonok if t.kulcs != kulcs and t.ig >= ma]
-        self.b.tiltott_telefonok.append(TiltottTelefon(kulcs, k.nev, ig))
+        nev = f"IP {k.ip}{f' ({k.nev})' if k.nev else ''}" if ip else k.nev
+        self.b.tiltott_telefonok.append(TiltottTelefon(kulcs, nev, ig))
         for m in self.keresek.lista:
-            if m.eszkoz == k.eszkoz:
+            if m.eszkoz == k.eszkoz or (ip and ip_kulcs(m.ip) == kulcs):
                 if m.allapot in ("elfogadva", "szol"):
                     self.zene.yt_kivesz(m.yt)
                 self.keresek.levesz(m.azon)
-        self.log(f"Telefon letiltva {ig}-ig{f' ({ki})' if ki else ''}: {k.ip}")
+        self.log(f"{'IP-cím' if ip else 'Telefon'} letiltva {ig}-ig{f' ({ki})' if ki else ''}: {k.ip}")
         self.mentes()
         self.keresek_valtoztak.emit()
 

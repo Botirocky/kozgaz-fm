@@ -147,3 +147,17 @@ test("szavazás: a Worker továbbítja, a gép közli az eredményt", async () =
   const vissza = (await diak(szavazo, "POST", { szavaz: azon })).test.data;
   assert.deepEqual([vissza.sor[0].szavazat, vissza.sor[0].szavaztam, vissza.szavazat_maradek], [0, false, 2]);
 });
+
+test("új localStorage-azonosító ugyanazzal az ujjlenyomattal és IP-vel ugyanaz az eszköz", async () => {
+  const ujj = ujEszkoz();
+  const ip = { "X-Kozgaz-FM-Ujj": ujj, "CF-Connecting-IP": "2001:db8:aa:bb::1" };
+  const elso = ujEszkoz();
+  await gepKor({ napi: 3 });
+  await diak(elso, "POST", { szoveg: "Alias próba", nev: "" }, ip);
+  const torolt = await diak(ujEszkoz(), "GET", undefined, { ...ip, "CF-Connecting-IP": "2001:db8:aa:bb::99" });
+  assert.equal(torolt.test.data.sajat[0]?.szoveg, "Alias próba");
+  const masIp = await diak(elso, "GET", undefined, { ...ip, "CF-Connecting-IP": "203.0.113.7" });
+  assert.equal(masIp.test.data.sajat[0]?.szoveg, "Alias próba");
+  const idegen = await diak(ujEszkoz(), "GET", undefined, { "X-Kozgaz-FM-Ujj": ujj, "CF-Connecting-IP": "203.0.113.8" });
+  assert.equal(idegen.test.data.sajat.length, 0);
+});
