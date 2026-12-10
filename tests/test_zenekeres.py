@@ -9,7 +9,7 @@ __lazy_modules__ = [
 ]
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -412,3 +412,33 @@ def test_tul_rovid_szam(k):
     masik = k.uj("Jó", "", "e2", "ip", 3, [])
     k.talalat(masik.azon, "yt2", "Dal", 80, 5, [], min_mp=80)
     assert masik.allapot == "varakozik"
+
+
+class EjjeliVezerlo:
+    _ejjeli_kert_torles = Vezerlo._ejjeli_kert_torles
+
+    def __init__(self, k: Keresek, be: bool) -> None:
+        self.keresek = k
+        self.b = SimpleNamespace(zenekeres_ejjeli_torles=be)
+        self._kert_nap = None
+        self.kivett: list[str] = []
+        self.zene = SimpleNamespace(yt_kivesz=self.kivett.append)
+        self.keresek_valtoztak = SimpleNamespace(emit=lambda: None)
+        self.log = lambda _s: None
+
+
+@pytest.mark.parametrize("be", [True, False])
+def test_ejjeli_torles_csak_bekapcsolva_uriti_a_sort(k, be):
+    v = EjjeliVezerlo(k, be)
+    elfogadott = _varakozo(k)
+    k.dont(elfogadott.azon, True)
+    fuggo = k.uj("másik", "", "f", "ip", 3, [])
+    nap = date(2026, 10, 26)
+    v._ejjeli_kert_torles(nap)
+    v._ejjeli_kert_torles(nap)
+    assert elfogadott.allapot == "elfogadva"
+    v._ejjeli_kert_torles(nap + timedelta(days=1))
+    if be:
+        assert (elfogadott.allapot, fuggo.allapot, v.kivett) == ("levett", "elutasitva", ["yt"])
+    else:
+        assert (elfogadott.allapot, fuggo.allapot, v.kivett) == ("elfogadva", "kereses", [])

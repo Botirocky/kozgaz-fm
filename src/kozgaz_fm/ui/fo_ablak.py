@@ -32,9 +32,10 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QCloseEvent, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QCloseEvent, QGuiApplication, QKeySequence, QMouseEvent, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QButtonGroup,
     QFrame,
@@ -55,9 +56,11 @@ from kozgaz_fm.ui import tema
 from kozgaz_fm.ui.beallitas_oldal import BeallitasOldal
 from kozgaz_fm.ui.bemondas_oldal import BemondasOldal
 from kozgaz_fm.ui.csengetes_oldal import CsengetesOldal
-from kozgaz_fm.ui.elemek import Ertesites, GorgetesSzuro, cimke, gomb
+from kozgaz_fm.ui.elemek import Ertesites, GorgetesSzuro, cimke, gomb, sor
 from kozgaz_fm.ui.frissites_ablak import FrissitesAblak
+from kozgaz_fm.ui.kereses import KeresoMezo
 from kozgaz_fm.ui.kijelzo import Kijelzo
+from kozgaz_fm.ui.kulon_ablak import KulonAblak
 from kozgaz_fm.ui.naplo_oldal import NaploOldal
 from kozgaz_fm.ui.naptar_oldal import NaptarOldal
 from kozgaz_fm.ui.pin_ablak import FeloldoAblak
@@ -99,6 +102,32 @@ class _Tevekenyseg(QObject):
         return False
 
 
+class _NavHuzas(QObject):
+    def __init__(self, kulonvesz, szulo: QObject) -> None:
+        super().__init__(szulo)
+        self._kulonvesz = kulonvesz
+        self._kezdet: QPoint | None = None
+
+    def eventFilter(self, obj: QObject, esemeny: QEvent) -> bool:
+        if not isinstance(obj, QAbstractButton):
+            return False
+        if esemeny.type() == QEvent.Type.MouseButtonPress and isinstance(esemeny, QMouseEvent):
+            self._kezdet = esemeny.globalPosition().toPoint() if esemeny.button() == Qt.MouseButton.LeftButton else None
+        elif esemeny.type() == QEvent.Type.MouseMove and isinstance(esemeny, QMouseEvent) and self._kezdet is not None:
+            sav = obj.parentWidget()
+            hely = esemeny.globalPosition().toPoint()
+            if sav is not None and hely.x() > sav.mapToGlobal(sav.rect().topRight()).x() + 40:
+                self._kezdet = None
+                csoport = obj.group()
+                obj.setDown(False)
+                if csoport is not None:
+                    self._kulonvesz(csoport.id(obj))
+                return True
+        elif esemeny.type() == QEvent.Type.MouseButtonRelease:
+            self._kezdet = None
+        return False
+
+
 class FoAblak(QMainWindow):
     def __init__(self, v: Vezerlo, kioszk: bool = False) -> None:
         super().__init__()
@@ -107,6 +136,7 @@ class FoAblak(QMainWindow):
         self._ido_ok: bool | None = None
         self._kilepes = False
         self.kijelzo: Kijelzo | None = None
+        self.kulon: dict[int, KulonAblak] = {}
         self._zar = Zar()
         self._feloldva = False
         self._zar_idozito = QTimer(self)
@@ -126,6 +156,8 @@ class FoAblak(QMainWindow):
         self._masodperc.timeout.connect(self._tick)
         self._masodperc.start()
         QShortcut(QKeySequence("F11"), self).activated.connect(self._kijelzo_nyit)
+        QShortcut(QKeySequence.StandardKey.Find, self).activated.connect(
+            lambda: (self.kereso.setFocus(), self.kereso.selectAll()))
         for i in range(min(9, len(OLDALAK))):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self).activated.connect(lambda i=i: self._lapozas(i))
         app = QApplication.instance()
@@ -170,6 +202,7 @@ class FoAblak(QMainWindow):
             self.tema_valtas("auto")
 
     def tema_valtas(self, nev: str) -> None:
+        self._kulon_mind_bezar()
         oldal = self.lapok.currentIndex()
         tema.alkalmaz(nev)
         app = QApplication.instance()
@@ -182,6 +215,7 @@ class FoAblak(QMainWindow):
         QTimer.singleShot(0, self.oldalak[oldal].frissit)
 
     def _oldalsav(self) -> QFrame:
+        self._huzas = _NavHuzas(self._kulonvesz, self)
         sav = QFrame()
         sav.setObjectName("oldalsav")
         sav.setFixedWidth(220)
@@ -204,7 +238,11 @@ class FoAblak(QMainWindow):
             g.setCheckable(True)
             g.setChecked(i == 0)
             vedett = " · PIN-kóddal védhető oldal" if issubclass(_osztaly, VEDETT) else ""
-            g.setToolTip((f"Ctrl+{i + 1}" if i < 9 else "") + vedett)
+            g.setToolTip((f"Ctrl+{i + 1}" if i < 9 else "") + vedett
+                         + "\nHúzd ki az oldalsávból, vagy jobb klikk: megnyitás külön, nagy ablakban")
+            g.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            g.customContextMenuRequested.connect(lambda _p, i=i, g=g: self._nav_menu(i, g))
+            g.installEventFilter(self._huzas)
             self.nav.addButton(g, i)
             e.addWidget(g)
         self.nav.idClicked.connect(self._lapozas)
@@ -235,6 +273,11 @@ class FoAblak(QMainWindow):
         self.fej_cim = cimke("", "cim")
         e.addWidget(self.fej_cim)
         e.addStretch(1)
+        self.kereso = KeresoMezo(lambda: self.lapok.currentWidget())
+        e.addWidget(self.kereso)
+        kulon_gomb = gomb("Külön ablak", tipp="A mostani oldal megnyitása külön, nagy ablakban")
+        kulon_gomb.clicked.connect(lambda: self._kulonvesz(self.lapok.currentIndex()))
+        e.addWidget(kulon_gomb)
         self.elo = QFrame()
         self.elo.setObjectName("elo")
         elo_e = QHBoxLayout(self.elo)
@@ -291,6 +334,7 @@ class FoAblak(QMainWindow):
         return sor_
 
     def _oldalak_epit(self, aktualis: int | None = None) -> None:
+        self._kulon_mind_bezar()
         if aktualis is None:
             aktualis = max(0, self.lapok.currentIndex())
         while self.lapok.count():
@@ -348,6 +392,7 @@ class FoAblak(QMainWindow):
         if not self._feloldva:
             return
         self._feloldva = False
+        self._kulon_mind_bezar(csak_vedett=True)
         self.v.log("Beállítások zárolva")
         if self._vedett(self.lapok.currentIndex()):
             self.nav.button(0).setChecked(True)
@@ -400,9 +445,68 @@ class FoAblak(QMainWindow):
             self.nav.button(self.lapok.currentIndex()).setChecked(True)
             return
         self.nav.button(index).setChecked(True)
+        self.kereso.clear()
         self.lapok.setCurrentIndex(index)
         self.fej_cim.setText(OLDALAK[index][0])
         self.oldalak[index].frissit()
+
+    def _nav_menu(self, index: int, g: QWidget) -> None:
+        menu = QMenu(self)
+        menu.addAction("Megnyitás külön, nagy ablakban", lambda: self._kulonvesz(index))
+        menu.exec(g.mapToGlobal(g.rect().bottomLeft()))
+
+    def _kulonvesz(self, index: int) -> None:
+        if index in self.kulon:
+            self.kulon[index].showNormal()
+            self.kulon[index].raise_()
+            self.kulon[index].activateWindow()
+            return
+        if self._vedett(index) and not self._hozzaferes():
+            return
+        if self.lapok.currentIndex() == index:
+            self.kereso.clear()
+        oldal = self.oldalak[index]
+        helyette = QWidget()
+        h = QVBoxLayout(helyette)
+        h.addStretch(1)
+        felirat = cimke(f"A(z) {OLDALAK[index][0]} oldal külön ablakban van nyitva.", "alcim")
+        felirat.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        h.addWidget(felirat)
+        elohoz = gomb("Ablak előre", tipp="A külön ablak előtérbe hozása")
+        elohoz.clicked.connect(lambda: self._kulonvesz(index))
+        vissza = gomb("Visszahozás ide", tipp="Az oldal visszakerül a főablakba")
+        gombok = sor(elohoz, vissza)
+        gombok.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        h.addLayout(gombok)
+        h.addStretch(1)
+        aktualis = self.lapok.currentIndex()
+        self.lapok.removeWidget(oldal)
+        self.lapok.insertWidget(index, helyette)
+        self.lapok.setCurrentIndex(aktualis)
+        ablak = KulonAblak(index, OLDALAK[index][0], oldal)
+        ablak.bezarva.connect(self._visszavesz)
+        vissza.clicked.connect(ablak.close)
+        self.kulon[index] = ablak
+        ablak.show()
+        oldal.frissit()
+
+    def _visszavesz(self, index: int) -> None:
+        ablak = self.kulon.pop(index, None)
+        if ablak is None:
+            return
+        aktualis = self.lapok.currentIndex()
+        helyette = self.lapok.widget(index)
+        if helyette is not None:
+            self.lapok.removeWidget(helyette)
+            helyette.deleteLater()
+        self.lapok.insertWidget(index, ablak.oldal)
+        self.lapok.setCurrentIndex(aktualis)
+        ablak.deleteLater()
+
+    def _kulon_mind_bezar(self, csak_vedett: bool = False) -> None:
+        for index, ablak in list(self.kulon.items()):
+            if not csak_vedett or self._vedett(index):
+                ablak.close()
 
     def _talca(self) -> None:
         self.talca = QSystemTrayIcon(logo_ikon(), self)
@@ -569,6 +673,7 @@ class FoAblak(QMainWindow):
             if valasz != QMessageBox.StandardButton.Yes:
                 esemeny.ignore()
                 return
+        self._kulon_mind_bezar()
         self.v.leallit()
         if self.kijelzo is not None:
             self.kijelzo.close()

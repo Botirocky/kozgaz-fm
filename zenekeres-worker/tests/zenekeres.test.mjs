@@ -160,3 +160,19 @@ test("új localStorage-azonosító ugyanazzal az ujjlenyomattal és IP-vel ugyan
   const idegen = await diak(ujEszkoz(), "GET", undefined, { "X-Kozgaz-FM-Ujj": ujj, "CF-Connecting-IP": "203.0.113.8" });
   assert.equal(idegen.test.data.sajat.length, 0);
 });
+
+test("szavazás: új link (új eszköz) ugyanarról az IP-ről nem szavazhat újra", async () => {
+  await gepKor();
+  const azon = (await diak(ujEszkoz(), "POST", { szoveg: "IP-szavazós szám", nev: "" })).test.data.sajat[0].azon;
+  const sor = [{ azon, cim: "IP – szám", hely: 1, szavazat: 0 }];
+  await gepKor({}, [{ azon, allapot: "elfogadva", allapot_nev: "Elfogadva", cim: "IP – szám", ok: "", hely: 1 }], KULCS,
+    { nyilvanos: { aktiv: true, napi: 2, max_perc: 5, min_mp: 80, sor, eszkozok: {} } });
+  const v6 = (ip) => ({ "CF-Connecting-IP": ip });
+  assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("2001:db8:1:2::5"))).statusz, 200);
+  const ujLink = await diak(ujEszkoz(), "GET", undefined, v6("2001:db8:1:2::77"));
+  assert.equal(ujLink.test.data.sor.find((k) => k.azon === azon).szavaztam, true);
+  assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("2001:db8:1:2::77"))).test.error.code, "already_voted");
+  assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("198.51.100.4"))).statusz, 200);
+  assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("198.51.100.4"))).test.error.code, "already_voted");
+  assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("198.51.100.5"))).statusz, 200);
+});

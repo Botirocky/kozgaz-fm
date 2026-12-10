@@ -79,6 +79,9 @@ class ZenekeresKartya(Kartya):
         self.mp3 = kapcsolo("Elfogadott kért számok mentése MP3-ként", b.zenekeres_mp3,
                             "Minden elfogadott kért szám MP3-ként a megadott mappába kerül (a címe lesz a fájlnév)")
         self.mp3.toggled.connect(lambda e: self._allit("zenekeres_mp3", e))
+        self.ejjel = kapcsolo("Kért számok törlése minden éjjel", b.zenekeres_ejjeli_torles,
+                              "Éjfélkor kiürül a kérések sora, másnap újra kell kérni")
+        self.ejjel.toggled.connect(lambda e: self._allit("zenekeres_ejjeli_torles", e))
         self.mp3_mappa = QLineEdit(str(v.kert_mp3_mappa()))
         self.mp3_mappa.editingFinished.connect(
             lambda: self._allit("zenekeres_mp3_mappa", self.mp3_mappa.text().strip()))
@@ -103,6 +106,7 @@ class ZenekeresKartya(Kartya):
         racs.addWidget(self.oldal, 11, 0, 1, 2)
         racs.addWidget(self.mp3, 12, 0, 1, 2)
         racs.addLayout(sor(self.mp3_mappa, mp3_valaszt), 13, 0, 1, 2)
+        racs.addWidget(self.ejjel, 14, 0, 1, 2)
         racs.setColumnStretch(0, 1)
         self.qr = cimke()
         self.qr.setFixedSize(QR_MERET, QR_MERET)

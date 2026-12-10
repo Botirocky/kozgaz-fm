@@ -33,3 +33,11 @@ CREATE TABLE IF NOT EXISTS eszkoz_alias (
     ido INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS eszkoz_alias_ido ON eszkoz_alias (ido);
+CREATE TABLE IF NOT EXISTS szavazat_ip (
+    azon TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    ido INTEGER NOT NULL,
+    PRIMARY KEY (azon, ip)
+);
+CREATE INDEX IF NOT EXISTS szavazat_ip_ido ON szavazat_ip (ido);
+CREATE INDEX IF NOT EXISTS szavazat_ip_ip ON szavazat_ip (ip);

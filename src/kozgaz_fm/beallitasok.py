@@ -189,6 +189,7 @@ class Beallitasok:
     zenekeres_oldal: str = ""
     zenekeres_mp3: bool = True
     zenekeres_mp3_mappa: str = ""
+    zenekeres_ejjeli_torles: bool = False
     zene_szinkron: bool = False
     zene_szinkron_mappa: str = ""
     zene_szinkron_kbps: int = 0

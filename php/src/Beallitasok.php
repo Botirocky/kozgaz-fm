@@ -127,6 +127,7 @@ final class Beallitasok
             'zenekeres_oldal' => '',
             'zenekeres_mp3' => true,
             'zenekeres_mp3_mappa' => '',
+            'zenekeres_ejjeli_torles' => false,
             'zene_szinkron' => false,
             'zene_szinkron_mappa' => '',
             'zene_szinkron_kbps' => 0,

@@ -810,7 +810,7 @@ const Zene = {
   },
   zenekeresKartya() {
     const r = this.rendszer;
-    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_min_mp', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa'], (p, valt) => {
+    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_min_mp', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa', 'zenekeres_ejjeli_torles'], (p, valt) => {
       const tiltott = { szoveg: p.zenekeres_tiltott.join('\n') };
       const oldal = (p.zenekeres_oldal || '').trim() || r.keres_szerver?.oldal || (ALLAPOT.rendszer?.keres_szerver?.oldal) || `${location.origin}/keres`;
       const qr = el('div', { class: 'qr-kep' }, el('img', { src: `/api/v1/qr?szoveg=${encodeURIComponent(oldal)}`, alt: 'QR-kód' }));
@@ -824,6 +824,7 @@ const Zene = {
         szoveg(p, 'kijelzo_cim', 'Iskolarádió neve (a kérő oldalon és a kijelzőn)', { valt }),
         kapcsolo(p, 'zenekeres_mp3', 'Elfogadott kért számok mentése MP3-ként', 'A cím lesz a fájlnév.', valt),
         szoveg(p, 'zenekeres_mp3_mappa', 'MP3-mappa (a konténerben)', { hely: '/adat/kert-szamok', valt }),
+        kapcsolo(p, 'zenekeres_ejjeli_torles', 'Kért számok törlése minden éjjel', 'Éjfélkor kiürül a kérések sora, másnap újra kell kérni.', valt),
         szoveg(p, 'zenekeres_oldal', 'Kérő oldal címe (QR-kód, plakát, kijelző)', { hely: 'https://botirocky.github.io/kozgaz-fm/', valt }),
         el('h2', { text: 'Zenekérő szerver (mobilnetről is)', style: 'margin-top:14px' }),
         szoveg(p, 'zenekeres_szerver', 'Szerver címe', { hely: 'https://…', valt }), szoveg(p, 'zenekeres_szerver_kulcs', 'Szerver kulcsa', { tipus: 'password', valt }),
@@ -1182,11 +1183,43 @@ document.addEventListener('click', async (e) => {
   if (!gomb) return;
   const m = gomb.dataset.muvelet;
   if (m === 'menu') document.body.classList.toggle('menu-nyitva');
+  if (m === 'kulon') {
+    const url = new URL(location.href);
+    url.searchParams.set('kulon', '1');
+    window.open(url, `kfm-${location.pathname}`, `popup,width=${Math.round(screen.availWidth * 0.9)},height=${Math.round(screen.availHeight * 0.9)}`);
+  }
   if (m === 'kilepes') { await api('POST', '/api/v1/kilepes'); location.href = '/belepes'; }
   if (m === 'zarolas') { await api('POST', '/api/v1/zarolas'); location.href = '/'; }
 });
 
+const kisbetus = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function keresesSzur() {
+  const mezo = $('#fej-kereso');
+  const szavak = kisbetus(mezo?.value || '').split(/\s+/).filter(Boolean);
+  const main = $('#tartalom');
+  if (!main) return;
+  main.querySelectorAll('.lista-elem, tbody tr, .szerkeszto-elem, .naplo-sorok > div').forEach((e) => {
+    const szoveg = kisbetus(e.textContent + ' ' + [...e.querySelectorAll('input, textarea')].map((i) => i.value).join(' '));
+    e.classList.toggle('kereses-rejt', szavak.length > 0 && !szavak.every((w) => szoveg.includes(w)));
+  });
+}
+
+function keresesIndit() {
+  const mezo = $('#fej-kereso');
+  const main = $('#tartalom');
+  if (!mezo || !main) return;
+  mezo.addEventListener('input', keresesSzur);
+  mezo.addEventListener('keydown', (e) => { if (e.key === 'Escape') { mezo.value = ''; keresesSzur(); } });
+  new MutationObserver(() => { if (mezo.value) keresesSzur(); }).observe(main, { childList: true, subtree: true });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !e.shiftKey) { e.preventDefault(); mezo.focus(); mezo.select(); }
+  });
+}
+
 async function indul() {
+  if (new URLSearchParams(location.search).has('kulon')) document.body.classList.add('kulon');
+  keresesIndit();
   await allapotFrissit();
   setInterval(fejlecFrissit, 1000);
   setInterval(allapotFrissit, 1500);

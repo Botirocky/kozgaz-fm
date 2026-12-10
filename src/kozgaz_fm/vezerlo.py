@@ -141,6 +141,7 @@ class Vezerlo(QObject):
         self._esemenyek: list[Esemeny] = []
         self._nap: date | None = None
         self._utolso: datetime | None = None
+        self._kert_nap: date | None = None
         self._auto_zene = False
         self._auto_riado = False
         self._sor: deque[_Feladat] = deque()
@@ -525,6 +526,7 @@ class Vezerlo(QObject):
         elozo = self._utolso
         self._frissit_nap(most)
         self._utolso = most
+        self._ejjeli_kert_torles(most.date())
         if elozo is None or most < elozo or most - elozo > timedelta(seconds=20):
             if elozo is not None:
                 self.log("Óraugrás vagy alvás után újraszinkronizálás")
@@ -539,6 +541,21 @@ class Vezerlo(QObject):
         for e in esemenyek:
             if elozo < e.ido <= most:
                 self._kezel(e)
+
+    def _ejjeli_kert_torles(self, ma: date) -> None:
+        elozo, self._kert_nap = self._kert_nap, ma
+        if elozo == ma or not self.b.zenekeres_ejjeli_torles:
+            return
+        torolt = 0
+        for k in self.keresek.lista:
+            if k.ido.date() < ma and k.allapot in ("kereses", "varakozik", "elfogadva"):
+                if k.allapot == "elfogadva":
+                    self.zene.yt_kivesz(k.yt)
+                self.keresek.levesz(k.azon)
+                torolt += 1
+        if torolt:
+            self.log(f"Új nap: {torolt} kért szám törölve a sorból (éjszakai törlés)")
+            self.keresek_valtoztak.emit()
 
     def _kimaradtak(self, elozo: datetime, most: datetime) -> None:
         if self.tartalek.passziv:

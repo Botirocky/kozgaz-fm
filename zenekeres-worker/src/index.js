@@ -185,12 +185,25 @@ async function eszkozNezet(db, eszkoz, ny, g) {
   };
 }
 
-async function diakAllapot(db, eszkoz) {
+async function ipSzavazatok(db, ip) {
+  if (!ip) {
+    return new Set();
+  }
+  const { results } = await db.prepare("SELECT azon FROM szavazat_ip WHERE ip = ?").bind(await ipSzavazoKulcs(ip)).all();
+  return new Set(results.map((r) => r.azon));
+}
+
+const ipSzavazoKulcs = (ip) => sha256(`szavazo:${ipTartomany(ip)}`);
+
+async function diakAllapot(db, eszkoz, ip = "") {
   const g = await gep(db);
   const ny = await kozzetett(db);
   const elerheto = gepElerheto(g);
   const nap = ma();
   const n = await eszkozNezet(db, eszkoz, ny, g);
+  for (const azon of await ipSzavazatok(db, ip)) {
+    n.szavaztam.add(azon);
+  }
   const [sajat, sajatSor] = await Promise.all([
     db.prepare("SELECT * FROM keresek WHERE eszkoz = ? AND nap = ? ORDER BY ido DESC LIMIT 30").bind(eszkoz, nap).all(),
     db.prepare("SELECT azon FROM keresek WHERE eszkoz = ? AND allapot = 'elfogadva'").bind(eszkoz).all(),
@@ -246,7 +259,7 @@ async function ujKeres(db, eszkoz, ip, nyersSzoveg, nyersNev) {
   }
 }
 
-async function szavaz(db, eszkoz, azon) {
+async function szavaz(db, eszkoz, azon, ip = "") {
   const ny = await kozzetett(db);
   if (typeof azon !== "string" || !lista(ny?.sor).some((k) => k && k.azon === azon)) {
     throw new KeresHiba(409, "not_votable", "Erre a kérésre most nem lehet szavazni.");
@@ -256,12 +269,24 @@ async function szavaz(db, eszkoz, azon) {
     throw new KeresHiba(409, "own_request", "A saját kérésedre nem szavazhatsz.");
   }
   const n = await eszkozNezet(db, eszkoz, ny, await gep(db));
+  const marSzavazott = new KeresHiba(409, "already_voted", "Erre a számra már szavaztál.");
   if (n.szavaztam.has(azon)) {
-    throw new KeresHiba(409, "already_voted", "Erre a számra már szavaztál.");
+    throw marSzavazott;
+  }
+  const ipKulcs = ip ? await ipSzavazoKulcs(ip) : "";
+  if (ipKulcs) {
+    const foglal = await db.prepare("INSERT INTO szavazat_ip (azon, ip, ido) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+      .bind(azon, ipKulcs, most()).run();
+    if (!foglal.meta.changes) {
+      throw marSzavazott;
+    }
   }
   const eredmeny = await db.prepare(`INSERT INTO szavazat_esemenyek (azon, eszkoz, ido)
     SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM szavazat_esemenyek) < ?`).bind(azon, eszkoz, most(), BEJOVO_MAX).run();
   if (!eredmeny.meta.changes) {
+    if (ipKulcs) {
+      await db.prepare("DELETE FROM szavazat_ip WHERE azon = ? AND ip = ?").bind(azon, ipKulcs).run();
+    }
     throw new KeresHiba(503, "busy", "A rádió most nem győzi feldolgozni a szavazatokat, próbáld később.");
   }
 }
@@ -271,6 +296,7 @@ async function lejartTakaritas(db) {
   await db.batch([
     db.prepare("DELETE FROM keresek WHERE ido < ?").bind(t - MEGORZES_NAP * 86400),
     db.prepare("DELETE FROM szavazat_esemenyek WHERE ido < ?").bind(t - 86400),
+    db.prepare("DELETE FROM szavazat_ip WHERE ido < ?").bind(t - MEGORZES_NAP * 86400),
     db.prepare("DELETE FROM eszkoz_alias WHERE ido < ?").bind(t - ALIAS_MEGORZES_NAP * 86400),
     db.prepare(`UPDATE keresek SET allapot = 'elutasitva', allapot_nev = 'Elutasítva',
       ok = 'A rádió nem tudta feldolgozni, próbáld újra.' WHERE allapot = 'kereses' AND ido < ?`).bind(t - ATADATLAN_LEJAR_MP),
@@ -444,7 +470,7 @@ async function kezel(request, env) {
     const eszkoz = await eszkozFeloldas(db, fejlec, request.headers.get("X-Kozgaz-FM-Ujj") || "", ip);
     try {
       if (modszer === "GET") {
-        return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
+        return valasz(200, { data: await diakAllapot(db, eszkoz, ip) }, cors);
       }
       if (modszer !== "POST") {
         return hiba(405, "method_not_allowed", "Nem támogatott művelet.", cors);
@@ -454,11 +480,11 @@ async function kezel(request, env) {
       }
       const adat = await jsonTest(request);
       if (adat.szavaz !== undefined) {
-        await szavaz(db, eszkoz, adat.szavaz);
-        return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
+        await szavaz(db, eszkoz, adat.szavaz, ip);
+        return valasz(200, { data: await diakAllapot(db, eszkoz, ip) }, cors);
       }
       await ujKeres(db, eszkoz, ip || "ismeretlen", adat.szoveg ?? "", adat.nev ?? "");
-      return valasz(200, { data: await diakAllapot(db, eszkoz) }, cors);
+      return valasz(200, { data: await diakAllapot(db, eszkoz, ip) }, cors);
     } catch (e) {
       if (e instanceof KeresHiba) {
         return hiba(e.statusz, e.kod, e.message, cors);

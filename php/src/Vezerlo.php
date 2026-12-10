@@ -50,6 +50,7 @@ final class Vezerlo
     private float $beallitasEllenorzes = 0.0;
     private float $takaritasIdo = 0.0;
     private bool $keresekValtoztak = false;
+    private string $kertNap = '';
     private float $indulas;
 
     public function __construct()
@@ -442,6 +443,7 @@ final class Vezerlo
         $this->dalszovegOr();
         $this->kimenetFrissit();
         $this->parancsok();
+        $this->ejjeliKertTorles($most->format('Y-m-d'));
         if ($this->keresekValtoztak) {
             $this->keresekValtoztak = false;
             Adatbazis::keresekMent($this->keresek->lista);
@@ -1000,6 +1002,29 @@ final class Vezerlo
             }
         }
         throw new Hiba('Nincs ilyen letiltott szám.', 'not_found', 404);
+    }
+
+    public function ejjeliKertTorles(string $ma): void
+    {
+        $elozo = $this->kertNap;
+        $this->kertNap = $ma;
+        if ($elozo === $ma || !$this->b['zenekeres_ejjeli_torles']) {
+            return;
+        }
+        $torolt = 0;
+        foreach ($this->keresek->lista as $k) {
+            if (substr($k['ido'], 0, 10) < $ma && in_array($k['allapot'], ['kereses', 'varakozik', 'elfogadva'], true)) {
+                if ($k['allapot'] === 'elfogadva') {
+                    $this->zene->ytKivesz($k['yt']);
+                }
+                $this->keresek->levesz($k['azon']);
+                $torolt++;
+            }
+        }
+        if ($torolt) {
+            $this->keresekValtoztak = true;
+            $this->log("Új nap: {$torolt} kért szám törölve a sorból (éjszakai törlés)");
+        }
     }
 
     public function zenekeresLevesz(string $azon, string $ki = ''): void
