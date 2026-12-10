@@ -116,6 +116,9 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.23.1
+- Fix: the web panel's Bells page no longer stops with a script error on a fresh install (the sound pickers with the ▶ button now appear).
+
 ### 1.23.0
 - Search on every page (desktop and web): the box in the header (Ctrl+F, Esc clears) filters the page's lists and tables, accents ignored – songs, folders, requests, log.
 - Separate window: any menu item can be dragged out of the sidebar (or right click, or the *Separate window* button) into its own large window; closing it puts the page back. The web panel opens the page in a large window without the sidebar.
