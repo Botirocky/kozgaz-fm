@@ -116,6 +116,12 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.23.0
+- Search on every page (desktop and web): the box in the header (Ctrl+F, Esc clears) filters the page's lists and tables, accents ignored – songs, folders, requests, log.
+- Separate window: any menu item can be dragged out of the sidebar (or right click, or the *Separate window* button) into its own large window; closing it puts the page back. The web panel opens the page in a large window without the sidebar.
+- Song requests: one vote per song per IP address (IPv6: per /64), so opening the page from a new link no longer gives a new vote.
+- Song requests: optional nightly clearing of the request queue (*Clear requested songs every night*, off by default).
+
 ### 1.22.2
 - Fix: trying a sound or an announcement during a bell or an alarm no longer crashes the app (two internal functions had the same name since 1.21.0).
 - Type check (pyright) is clean, so VS Code no longer shows errors in the source.
