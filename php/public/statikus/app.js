@@ -244,7 +244,9 @@ function hangValaszto(obj, kulcs, felirat, valt) {
   const v = valaszto(obj, kulcs, felirat, hangOpciok(), valt);
   const s = v.querySelector('select');
   const proba = el('button', { class: 'gomb ikonos', title: 'Meghallgatás', text: '▶', onclick: () => api('POST', '/api/v1/hang-proba', { ertek: s.value }) });
-  v.replaceChild(el('div', { class: 'gombsor' }, s, proba), s);
+  const sor = el('div', { class: 'gombsor' });
+  v.replaceChild(sor, s);
+  sor.append(s, proba);
   s.style.flex = '1';
   return v;
 }
