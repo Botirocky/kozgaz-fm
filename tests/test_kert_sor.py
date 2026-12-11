@@ -103,3 +103,25 @@ def test_szavazat_szerint_rendez_a_most_szolot_nem_mozditja(zene):
     assert not jelek
     zene.kert_rendez({"1": 1, "2": 1, "3": 1})
     assert [s.cim for _i, s in zene.kert_sor()] == ["k3", "k2", "k1"]
+
+
+def test_szunetben_a_kovetkezo_kert_szam_is_atrendezheto(zene):
+    zene._jatszd(1)
+    for n in "123":
+        zene.beszur(Szam(f"k{n}", helyi=Path(f"k{n}.mp3"), yt=n))
+    zene._szol = False
+    zene.index = 2
+    zene.kert_rendez({"3": 2, "2": 1})
+    assert [s.cim for _i, s in zene.kert_sor()] == ["k3", "k2", "k1"]
+    assert zene.szamok[zene.index].cim == "k3"
+
+
+def test_korbeero_listan_is_a_legtobb_szavazat_jon_elobb(zene):
+    zene.szamok = [Szam("k1", helyi=Path("k1.mp3"), yt="1"), Szam("a", Path("a")),
+                   Szam("k2", helyi=Path("k2.mp3"), yt="2")]
+    for s in (zene.szamok[0], zene.szamok[2]):
+        s.kert = s.keresbol = True
+    zene._szol = False
+    zene.index = 2
+    zene.kert_rendez({"1": 3})
+    assert [s.cim for _i, s in zene.kert_sor()] == ["k1", "k2"]

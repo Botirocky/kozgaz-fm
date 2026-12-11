@@ -1005,7 +1005,8 @@ class ZeneLejatszo(QObject):
     def kert_rendez(self, pontok: dict[str, int]) -> None:
         if self.spotify_mod:
             return
-        helyek = [i for i, s in enumerate(self.szamok) if s.kert and i != self.index]
+        elindult = self._szol or self.lejatszo.playbackState() != QMediaPlayer.PlaybackState.StoppedState
+        helyek = [i for i, s in self.kert_sor() if not (elindult and i == self.index)]
         valtozott = False
         for i in helyek:
             s = self.szamok[i]

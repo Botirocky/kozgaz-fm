@@ -108,3 +108,29 @@ function teszt_kert_szavazat_szerint_rendez_a_most_szolot_nem_mozditja(): void
     $z->kertRendez(['1' => 1, '2' => 1, '3' => 1]);
     egyezik(['k3', 'k2', 'k1'], array_map(static fn($p) => $p[1]->cim, $z->kertSor()));
 }
+
+function teszt_kert_szunetben_a_kovetkezo_kert_szam_is_atrendezheto(): void
+{
+    $z = kert_lejatszo(['a', 'b', 'c'], 1);
+    foreach (['1', '2', '3'] as $n) {
+        $z->beszur(new Szam("k{$n}", "/x/k{$n}.mp3", $n));
+    }
+    (new ReflectionProperty($z, 'szol'))->setValue($z, false);
+    $z->index = 2;
+    $z->kertRendez(['3' => 2, '2' => 1]);
+    egyezik(['k3', 'k2', 'k1'], array_map(static fn($p) => $p[1]->cim, $z->kertSor()));
+    egyezik('k3', $z->szamok[$z->index]->cim);
+}
+
+function teszt_kert_korbeero_listan_is_a_legtobb_szavazat_jon_elobb(): void
+{
+    $z = kert_lejatszo(['k1', 'a', 'k2'], 2);
+    $z->szamok[0]->yt = '1';
+    $z->szamok[2]->yt = '2';
+    foreach ([0, 2] as $i) {
+        $z->szamok[$i]->kert = $z->szamok[$i]->keresbol = true;
+    }
+    (new ReflectionProperty($z, 'szol'))->setValue($z, false);
+    $z->kertRendez(['1' => 3]);
+    egyezik(['k1', 'k2'], array_map(static fn($p) => $p[1]->cim, $z->kertSor()));
+}

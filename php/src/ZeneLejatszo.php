@@ -900,8 +900,9 @@ final class ZeneLejatszo
         }
         $helyek = [];
         $valtozott = false;
-        foreach ($this->szamok as $i => $s) {
-            if ($s->kert && $i !== $this->index) {
+        $elindult = $this->szol || $this->fo->szol();
+        foreach ($this->kertSor() as [$i, $s]) {
+            if (!($elindult && $i === $this->index)) {
                 $uj = $s->yt !== '' ? (int)($pontok[$s->yt] ?? 0) : 0;
                 $valtozott = $valtozott || $uj !== $s->szavazat;
                 $s->szavazat = $uj;

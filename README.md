@@ -116,6 +116,9 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.23.2
+- Fix: requested songs are now always ordered by votes. Before, the next requested song after a break (for example one requested the day before) was treated as "now playing" and never moved, even if other songs had more votes.
+
 ### 1.23.1
 - Fix: the web panel's Bells page no longer stops with a script error on a fresh install (the sound pickers with the ▶ button now appear).
 
