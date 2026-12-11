@@ -419,6 +419,28 @@ async function jsonTest(request) {
   return adat;
 }
 
+async function robotRendben(request, env, ip) {
+  if (!env.KFM_TURNSTILE_TITOK) {
+    return true;
+  }
+  const token = request.headers.get("X-Kozgaz-FM-Robot") || "";
+  if (!token || token.length > 2048) {
+    return false;
+  }
+  const urlap = new FormData();
+  urlap.append("secret", env.KFM_TURNSTILE_TITOK);
+  urlap.append("response", token);
+  if (ip) {
+    urlap.append("remoteip", ip);
+  }
+  try {
+    const v = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: urlap });
+    return Boolean((await v.json()).success);
+  } catch {
+    return false;
+  }
+}
+
 async function kezel(request, env) {
   const db = env.DB;
   const ut = new URL(request.url).pathname;
@@ -452,7 +474,7 @@ async function kezel(request, env) {
     const cors = kulso ? {
       "Access-Control-Allow-Origin": kulso,
       "Vary": "Origin",
-      "Access-Control-Allow-Headers": "Content-Type, X-Kozgaz-FM, X-Kozgaz-FM-Eszkoz, X-Kozgaz-FM-Ujj",
+      "Access-Control-Allow-Headers": "Content-Type, X-Kozgaz-FM, X-Kozgaz-FM-Eszkoz, X-Kozgaz-FM-Ujj, X-Kozgaz-FM-Robot",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Max-Age": "600",
     } : {};
@@ -477,6 +499,9 @@ async function kezel(request, env) {
       }
       if (request.headers.get("X-Kozgaz-FM") !== "1") {
         return hiba(403, "forbidden", "Hibás kérés.", cors);
+      }
+      if (!(await robotRendben(request, env, ip))) {
+        return hiba(403, "robot", "Pipáld ki újra, hogy nem vagy robot.", cors);
       }
       const adat = await jsonTest(request);
       if (adat.szavaz !== undefined) {

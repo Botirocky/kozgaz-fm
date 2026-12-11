@@ -53,6 +53,21 @@ function ujjAzon() {
   }
   return ujjlenyomat;
 }
+const ROBOT_KULCS = "0x4AAAAAAGq7BBeaRa1GWhf4";
+let robotWidget = null;
+function robotIndit() {
+  if (robotWidget !== null) return;
+  if (!window.turnstile) {
+    setTimeout(robotIndit, 300);
+    return;
+  }
+  robotWidget = window.turnstile.render("#robot", { sitekey: ROBOT_KULCS, language: "hu", theme: "auto" });
+}
+function robotToken() {
+  const token = robotWidget !== null ? window.turnstile.getResponse(robotWidget) : "";
+  if (!token) throw new Error("Előbb pipáld ki, hogy nem vagy robot.");
+  return token;
+}
 const $ = (id) => document.getElementById(id);
 const ido = (mp) => `${Math.floor(mp / 60)}:${String(mp % 60).padStart(2, "0")}`;
 let uzenetIdozito = null;
@@ -73,6 +88,10 @@ async function keres(metodus, adat) {
   const ujj = await ujjAzon();
   const opciok = { method: metodus, headers: { "X-Kozgaz-FM": "1", "X-Kozgaz-FM-Eszkoz": eszkozAzon() }, credentials: "omit", cache: "no-store" };
   if (ujj) opciok.headers["X-Kozgaz-FM-Ujj"] = ujj;
+  if (metodus === "POST") {
+    opciok.headers["X-Kozgaz-FM-Robot"] = robotToken();
+    window.turnstile.reset(robotWidget);
+  }
   if (adat !== undefined) {
     opciok.headers["Content-Type"] = "application/json";
     opciok.body = JSON.stringify(adat);
@@ -182,6 +201,7 @@ function megjelenit(a) {
     ? "A zenekérés most nincs bekapcsolva. Nézz vissza később!"
     : "Az iskolarádió most nem elérhető (például tanítási időn kívül). Nézz vissza később!";
   $("urlap").hidden = !a.aktiv;
+  if (a.aktiv) robotIndit();
   const maradek = $("maradek");
   maradek.textContent = a.maradek
     ? `Ma még ${a.maradek} számot kérhetsz.`
