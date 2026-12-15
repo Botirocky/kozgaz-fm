@@ -1,5 +1,6 @@
 __lazy_modules__ = [
     "contextlib",
+    "json",
     "logging",
     "secrets",
     "shutil",
@@ -33,6 +34,7 @@ __lazy_modules__ = [
 ]
 
 import contextlib
+import json
 import logging
 import secrets
 import shutil
@@ -77,12 +79,24 @@ from kozgaz_fm.orarend import (
 )
 from kozgaz_fm.spotify import Spotify
 from kozgaz_fm.statisztika import Statisztika
-from kozgaz_fm.szuro import Szuro
+from kozgaz_fm.szuro import Ertekeles, Szuro, ertekel
 from kozgaz_fm.tartalek import Tartalek
 from kozgaz_fm.utvonalak import adat_mappa, eletjel_fajl, gyorsitotar_mappa, naplo_fajl
 from kozgaz_fm.webpanel import WebPanel
 from kozgaz_fm.zene_szinkron import FORRAS_NEV, ZeneSzinkron
-from kozgaz_fm.zenekeres import TELEFON_TILTAS_NAP, Keres, Keresek, KeresHiba, ip_kulcs, telefon_kulcs, youtube_cel
+from kozgaz_fm.zenekeres import (
+    TELEFON_TILTAS_NAP,
+    Keres,
+    Keresek,
+    KeresHiba,
+    allapot_betolt,
+    allapot_ment,
+    ip_kulcs,
+    keres_szotar,
+    keres_szotarbol,
+    telefon_kulcs,
+    youtube_cel,
+)
 from kozgaz_fm.zenekeres_szerver import ZenekeresSzerver
 
 naplo = logging.getLogger(__name__)
@@ -178,6 +192,14 @@ class Vezerlo(QObject):
         self._web_indult = False
         self.web = WebPanel(self)
         self.keres_szerver = ZenekeresSzerver(self, self)
+        self._keres_mento = QTimer(self)
+        self._keres_mento.setSingleShot(True)
+        self._keres_mento.setInterval(2000)
+        self._keres_mento.timeout.connect(self.keresek_ment)
+        self._keres_mentve = ""
+        self.keresek_betolt()
+        for jel in (self.keresek_valtoztak, self.zene.lista_valtozott, self.keres_szerver.valtozott):
+            jel.connect(self._keresek_ment_kesobb)
         self.zene_szinkron = ZeneSzinkron(self, self)
         self.beallitasok_alkalmazasa()
 
@@ -202,6 +224,7 @@ class Vezerlo(QObject):
     def leallit(self) -> None:
         if self._mento.isActive():
             self.mentes()
+        self.keresek_ment()
         self._ora.stop()
         self.tartalek.leallit()
         self.web.leallit()
@@ -449,6 +472,47 @@ class Vezerlo(QObject):
         self.log(f"Saját hang törölve: {sajat_hangok.nev(ertek)}")
         self.mentes()
         self.hangok_valtoztak.emit()
+
+    def _keresek_ment_kesobb(self) -> None:
+        if not self._keres_mento.isActive():
+            self._keres_mento.start()
+
+    def keresek_ment(self) -> None:
+        self._keres_mento.stop()
+        ksz = self.keres_szerver
+        adat = {"keresek": [keres_szotar(k) for k in self.keresek.lista],
+                "kert": [{"cim": s.cim, "yt": s.yt, "helyi": str(s.helyi) if s.helyi else "", "szavazat": s.szavazat}
+                         for s in self.zene.kert_mentesre()],
+                "szavazatok": {a: sorted(e) for a, e in ksz.szavazatok.leadott.items()},
+                "tavoli": sorted(ksz._tavoli), "nyugta": ksz._nyugta}
+        szoveg = json.dumps(adat, sort_keys=True, ensure_ascii=False)
+        if szoveg == self._keres_mentve:
+            return
+        try:
+            allapot_ment(adat_mappa() / "zenekeresek.json", adat)
+            self._keres_mentve = szoveg
+        except OSError as e:
+            naplo.warning("A zenekérések mentése nem sikerült: %s", e)
+
+    def keresek_betolt(self) -> None:
+        adat = allapot_betolt(adat_mappa() / "zenekeresek.json")
+        if not adat:
+            return
+        self.keresek.lista = [k for k in map(keres_szotarbol, adat.get("keresek") or []) if k is not None]
+        kert = []
+        for e in adat.get("kert") or []:
+            helyi = Path(e["helyi"]) if e.get("helyi") and Path(e["helyi"]).is_file() else None
+            if helyi is None and not e.get("yt"):
+                continue
+            kert.append(Szam(str(e.get("cim") or ""), helyi, yt=str(e.get("yt") or ""),
+                             szavazat=int(e.get("szavazat") or 0)))
+        self.zene.kert_visszatolt(kert)
+        ksz = self.keres_szerver
+        ksz.szavazatok.leadott = {str(a): set(map(str, e)) for a, e in (adat.get("szavazatok") or {}).items()}
+        ksz._tavoli = set(map(str, adat.get("tavoli") or []))
+        ksz._nyugta = int(adat.get("nyugta") or 0)
+        if kert or self.keresek.lista:
+            self.log(f"Zenekérések visszatöltve: {len(kert)} kért szám a sorban, {len(self.keresek.lista)} kérés")
 
     def mentes_kesobb(self) -> None:
         self._mento.start()
@@ -816,6 +880,9 @@ class Vezerlo(QObject):
         max_mp = self.b.zenekeres_max_perc * 60
         radio: list[str] = []
 
+        jel: list[youtube.Jelek] = []
+        felirat: list[Ertekeles] = []
+
         def munka() -> tuple[tuple[str, str, int, int] | None, Eredmeny | None]:
             talalat = youtube.egy_szam(cel)
             if talalat is not None and talalat[0] and talalat[2] > max_mp:
@@ -827,6 +894,8 @@ class Vezerlo(QObject):
                 if rovid is not None:
                     radio.append(talalat[1])
                     talalat = rovid
+            if talalat is not None and talalat[0]:
+                self._jelek_lekeres(talalat[0], jel, felirat)
             if talalat is None or not szoveg_kell or not talalat[0]:
                 return talalat, None
             return talalat, self._dalszoveg_lekeres(talalat[1], talalat[2], tobblet)
@@ -840,15 +909,21 @@ class Vezerlo(QObject):
             else:
                 yt, cim, hossz, korhatar = talalat
                 tragar = self.dalszoveg_or.tragar(szoveg)
+                felirat_tragar = bool(felirat) and felirat[0].tragar(self.b.szuro_erzekenyseg)
+                nem_zene = jel[0].nem_zene if jel else ""
                 k = self.keresek.talalat(azon, yt, cim, hossz, self.b.zenekeres_max_perc, self.b.zenekeres_tiltott,
-                                         korhatar, self.szuro, self.b.szuro_korhataros, tragar,
-                                         self.zene.tiltott_e(yt, cim), self.b.zenekeres_min_mp)
+                                         korhatar, self.szuro, self.b.szuro_korhataros, tragar or felirat_tragar,
+                                         self.zene.tiltott_e(yt, cim), self.b.zenekeres_min_mp, nem_zene)
                 if tragar and szoveg:
                     self.log(f"Zenekérés elutasítva, trágár szöveg: {cim} ({szoveg.ertekeles.szoveg()})")
+                elif felirat_tragar:
+                    self.log(f"Zenekérés elutasítva, trágár a YouTube-felirat: {cim} ({felirat[0].szoveg()})")
+                if nem_zene:
+                    self.log(f"Zenekérés elutasítva, nem zene ({jel[0].kategoria or 'álló videó'}): {cim}")
                 if radio:
                     k.megjegyzes = "Rádiós változat (radio edit), mert az eredeti túl hosszú."
                 if k.allapot == "varakozik":
-                    self._kert_szam_kesz(k, szoveg, szoveg_kell)
+                    self._kert_szam_kesz(k, szoveg, szoveg_kell, bool(jel) and jel[0].ketes)
             self.keresek_valtoztak.emit()
 
         def hiba(_e: Exception) -> None:
@@ -870,13 +945,29 @@ class Vezerlo(QObject):
         self.dalszoveg_tar.beir(cim, eredmeny)
         return eredmeny
 
-    def _kert_szam_kesz(self, k: Keres, szoveg: Eredmeny | None, szoveg_kell: bool) -> None:
-        if szoveg_kell and (szoveg is None or not szoveg.talalt):
+    def _jelek_lekeres(self, yt: str, jel: list[youtube.Jelek], felirat: list[Ertekeles]) -> None:
+        try:
+            j = youtube.jelek(yt)
+        except Exception as e:
+            naplo.warning("A videó adatai nem érhetők el (%s): %s", yt, e)
+            return
+        jel.append(j)
+        if j.felirat_url and not j.nem_zene:
+            try:
+                felirat.append(ertekel(youtube.felirat(j.felirat_url)))
+            except Exception as e:
+                naplo.warning("A YouTube-felirat nem érhető el (%s): %s", yt, e)
+
+    def _kert_szam_kesz(self, k: Keres, szoveg: Eredmeny | None, szoveg_kell: bool, ketes: bool = False) -> None:
+        if ketes and (szoveg is None or not szoveg.talalt):
+            k.megjegyzes = "Lehet, hogy nem zene (nincs dalszövege), kézzel ellenőrizd."
+        elif szoveg_kell and (szoveg is None or not szoveg.talalt):
             k.megjegyzes = ("A dalszöveg-szolgáltatás nem érhető el, kézzel ellenőrizd." if szoveg is None
                             else "Nincs meg a dalszövege, kézzel ellenőrizd.")
         elif szoveg is not None:
             k.megjegyzes = f"Dalszöveg: {szoveg.ertekeles.szoveg()}" if not szoveg.instrumental else "Instrumentális"
-        ellenorzott = not szoveg_kell or (szoveg is not None and szoveg.talalt)
+        talalt = szoveg is not None and szoveg.talalt
+        ellenorzott = (not szoveg_kell or talalt) and (not ketes or talalt)
         if self.b.zenekeres_auto and ellenorzott and self.keresek.automatikus_helye():
             try:
                 self.zenekeres_dontes(k.azon, True, "automatikus")

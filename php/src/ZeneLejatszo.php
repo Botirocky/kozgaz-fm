@@ -877,6 +877,20 @@ final class ZeneLejatszo
         $this->jel($this->listaValtozott);
     }
 
+    public function kertMentesre(): array
+    {
+        $fuggo = array_values(array_filter($this->fuggoKert, static fn(Szam $s) => $s->kert));
+        return array_merge(array_map(static fn(array $e) => $e[1], $this->kertSor()), $fuggo);
+    }
+
+    public function kertVisszatolt(array $szamok): void
+    {
+        foreach ($szamok as $s) {
+            $s->kert = $s->keresbol = true;
+            $this->fuggoKert[] = $s;
+        }
+    }
+
     public function kertSor(): array
     {
         if ($this->spotifyMod() || !$this->szamok) {

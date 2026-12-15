@@ -1,12 +1,15 @@
-__lazy_modules__ = ["hashlib", "ipaddress", "secrets", "collections.abc", "dataclasses", "datetime", "urllib.parse",
-                    "kozgaz_fm.szuro"]
+__lazy_modules__ = ["hashlib", "ipaddress", "json", "os", "secrets", "pathlib", "collections.abc", "dataclasses",
+                    "datetime", "urllib.parse", "kozgaz_fm.szuro"]
 
 import hashlib
 import ipaddress
+import json
+import os
 import secrets
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from kozgaz_fm.szuro import KORHATAR, Szuro
@@ -90,6 +93,8 @@ def youtube_cel(szoveg: str) -> str:
     reszek = urlsplit(cim)
     if reszek.scheme not in ("http", "https") or (reszek.hostname or "").lower() not in YOUTUBE_GAZDAK:
         raise KeresHiba("bad_link", "Csak YouTube-link vagy a szám címe adható meg.")
+    if reszek.path.lower().startswith("/shorts"):
+        raise KeresHiba("bad_link", "Rövid videó (Shorts) nem kérhető, csak zene.")
     return cim
 
 
@@ -170,13 +175,15 @@ class Keresek:
 
     def talalat(self, azon: str, yt: str, cim: str, hossz: int, max_perc: int, tiltott: list[str],
                 korhatar: int = 0, szuro: Szuro | None = None, korhatar_tiltas: bool = True,
-                tragar_szoveg: bool = False, tiltott_szam: bool = False, min_mp: int = 0) -> Keres:
+                tragar_szoveg: bool = False, tiltott_szam: bool = False, min_mp: int = 0, nem_zene: str = "") -> Keres:
         k = self.keres(azon)
         if k.allapot != "kereses":
             return k
         k.yt, k.cim, k.hossz = yt, cim, hossz
         if tiltott_szam:
             self._elutasit(k, "Ezt a számot a rendszergazda letiltotta.")
+        elif nem_zene:
+            self._elutasit(k, nem_zene)
         elif korhatar_tiltas and korhatar >= KORHATAR:
             self._elutasit(k, "Korhatáros videó nem kérhető.")
         elif tiltott_e(cim, tiltott) or (szuro is not None and szuro.talalat(cim)):
@@ -262,3 +269,39 @@ class Szavazatok:
     def takarit(self, keresek: Keresek) -> None:
         elfogadott = {k.azon for k in keresek.lista if k.allapot == "elfogadva"}
         self.leadott = {a: e for a, e in self.leadott.items() if a in elfogadott and e}
+
+
+ALLAPOT_VERZIO = 1
+UJRAINDULT = "A gép újraindult keresés közben, kérd újra."
+
+
+def keres_szotar(k: Keres) -> dict:
+    return {**asdict(k), "ido": k.ido.isoformat()}
+
+
+def keres_szotarbol(adat: dict) -> Keres | None:
+    nevek = {f.name for f in fields(Keres)}
+    try:
+        tiszta = {n: adat[n] for n in nevek if n in adat}
+        tiszta["ido"] = datetime.fromisoformat(str(adat["ido"]))
+        k = Keres(**tiszta)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if k.allapot == "kereses":
+        k.allapot, k.ok = "elutasitva", UJRAINDULT
+    return k
+
+
+def allapot_ment(ut: Path, adat: dict) -> None:
+    ut.parent.mkdir(parents=True, exist_ok=True)
+    ideiglenes = ut.with_suffix(".tmp")
+    ideiglenes.write_text(json.dumps({"verzio": ALLAPOT_VERZIO, **adat}, ensure_ascii=False), encoding="utf-8")
+    os.replace(ideiglenes, ut)
+
+
+def allapot_betolt(ut: Path) -> dict:
+    try:
+        adat = json.loads(ut.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return adat if isinstance(adat, dict) else {}

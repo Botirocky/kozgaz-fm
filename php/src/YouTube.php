@@ -283,4 +283,73 @@ final class YouTube
         }
         return $teljes;
     }
+
+    public const NEM_ZENE_KATEGORIAK = ['Comedy', 'Gaming', 'News & Politics', 'Howto & Style', 'Science & Technology', 'Sports',
+        'Pets & Animals', 'Autos & Vehicles', 'Travel & Events', 'Nonprofits & Activism'];
+    public const KETES_KATEGORIAK = ['Entertainment', 'People & Blogs', 'Film & Animation', 'Education'];
+
+    public static function jelekInfobol(array $info): array
+    {
+        $kategoriak = $info['categories'] ?? [];
+        $kategoria = is_array($kategoriak) && $kategoriak ? (string)reset($kategoriak) : '';
+        $szelesseg = (int)($info['width'] ?? 0);
+        $magassag = (int)($info['height'] ?? 0);
+        $url = ($info['webpage_url'] ?? '') . ' ' . ($info['original_url'] ?? '');
+        $allo = str_contains($url, '/shorts/') || ($info['media_type'] ?? '') === 'short' || ($szelesseg > 0 && $szelesseg < $magassag);
+        $feliratok = is_array($info['automatic_captions'] ?? null) ? $info['automatic_captions'] : [];
+        $nyelv = null;
+        foreach (array_keys($feliratok) as $n) {
+            if (str_ends_with((string)$n, '-orig')) {
+                $nyelv = (string)$n;
+                break;
+            }
+        }
+        $nyelv ??= (string)($info['language'] ?? '');
+        $url = '';
+        foreach ($feliratok[$nyelv] ?? [] as $f) {
+            if (($f['ext'] ?? '') === 'json3') {
+                $url = (string)$f['url'];
+                break;
+            }
+        }
+        return ['kategoria' => $kategoria, 'allo' => $allo, 'felirat_url' => $url];
+    }
+
+    public static function nemZene(array $jel): string
+    {
+        if ($jel['allo']) {
+            return 'Rövid videó (Shorts) nem kérhető, csak zene.';
+        }
+        return in_array($jel['kategoria'], self::NEM_ZENE_KATEGORIAK, true) ? 'Ez videónak tűnik, nem zenének. Csak zenét lehet kérni.' : '';
+    }
+
+    public static function ketes(array $jel): bool
+    {
+        return in_array($jel['kategoria'], self::KETES_KATEGORIAK, true);
+    }
+
+    public static function jelek(string $azon): array
+    {
+        return self::jelekInfobol(self::json(['--no-playlist', 'https://www.youtube.com/watch?v=' . $azon]));
+    }
+
+    public static function feliratSzoveg(array $adat): string
+    {
+        $reszek = [];
+        foreach ($adat['events'] ?? [] as $e) {
+            foreach ($e['segs'] ?? [] as $s) {
+                $reszek[] = (string)($s['utf8'] ?? '');
+            }
+        }
+        return implode(' ', $reszek);
+    }
+
+    public static function felirat(string $url): string
+    {
+        [$kod, $adat] = Http::json('GET', $url, null, [], 20);
+        if ($kod !== 200 || !is_array($adat)) {
+            throw new Hiba('A felirat nem érhető el.');
+        }
+        return self::feliratSzoveg($adat);
+    }
 }

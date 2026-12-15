@@ -13,6 +13,7 @@ use KozgazFM\Hangossag;
 use KozgazFM\Hiba;
 use KozgazFM\SajatHangok;
 use KozgazFM\Spotify;
+use KozgazFM\Szuro;
 use KozgazFM\Tartalek;
 use KozgazFM\YouTube;
 use KozgazFM\ZeneSzinkron;
@@ -145,11 +146,22 @@ function feladat(string $nev, array $a): mixed
                     $talalat = $rovid;
                 }
             }
+            $jel = null;
+            $felirat = null;
+            if ($talalat !== null && $talalat['yt'] !== '') {
+                try {
+                    $jel = YouTube::jelek($talalat['yt']);
+                    if ($jel['felirat_url'] !== '' && YouTube::nemZene($jel) === '') {
+                        $felirat = Szuro::ertekel(YouTube::felirat($jel['felirat_url']));
+                    }
+                } catch (Throwable) {
+                }
+            }
             $szoveg = null;
             if ($talalat !== null && !empty($a['dalszoveg']) && $talalat['yt'] !== '') {
                 $szoveg = dalszoveg_lekeres($talalat['cim'], $talalat['hossz'], (string)$a['tobblet']);
             }
-            return ['talalat' => $talalat, 'szoveg' => $szoveg, 'radio' => $radio];
+            return ['talalat' => $talalat, 'szoveg' => $szoveg, 'radio' => $radio, 'jel' => $jel, 'felirat' => $felirat];
         case 'ertesites':
             return Ertesito::kikuld(Beallitasok::betolt(), (string)$a['cim'], (string)$a['uzenet'], (string)$a['szint']);
         case 'tartalek':

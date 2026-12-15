@@ -49,6 +49,8 @@ final class Vezerlo
     private float $eletjelIdo = 0.0;
     private float $beallitasEllenorzes = 0.0;
     private float $takaritasIdo = 0.0;
+    private float $kertMentesIdo = 0.0;
+    private string $kertMentve = '';
     private bool $keresekValtoztak = false;
     private string $kertNap = '';
     private float $indulas;
@@ -70,6 +72,7 @@ final class Vezerlo
         $this->szuro = new Szuro($this->b['szuro_szavak'], $this->b['szuro_alap']);
         $this->tartalek = new Tartalek($this->hatter, fn() => $this->b);
         $this->keresSzerver = new ZenekeresSzerver($this->hatter, $this);
+        $this->keresekBetolt();
         $this->zeneSzinkron = new ZeneSzinkron($this->hatter, $this);
         $this->kotesek();
         $this->beallitasokAlkalmazasa();
@@ -451,6 +454,10 @@ final class Vezerlo
         if (microtime(true) - $this->eletjelIdo > 60) {
             $this->eletjelIdo = microtime(true);
             $this->eletjelIr();
+        }
+        if (microtime(true) - $this->kertMentesIdo > 2) {
+            $this->kertMentesIdo = microtime(true);
+            $this->kertAllapotMent();
         }
         if (microtime(true) - $this->takaritasIdo > 600) {
             $this->takaritasIdo = microtime(true);
@@ -854,6 +861,59 @@ final class Vezerlo
         return Zenekeres::nyilvanos($k);
     }
 
+    public static function kertAllapotFajl(): string
+    {
+        return Utvonalak::adat() . '/zenekeres_allapot.json';
+    }
+
+    private function kertAllapotMent(): void
+    {
+        $kert = array_map(static fn(Szam $s) => ['cim' => $s->cim, 'yt' => $s->yt, 'helyi' => $s->helyi ?? '', 'szavazat' => $s->szavazat],
+            $this->zene->kertMentesre());
+        $json = json_encode(['kert' => $kert] + $this->keresSzerver->allapot(), JSON_UNESCAPED_UNICODE);
+        if ($json === false || $json === $this->kertMentve) {
+            return;
+        }
+        $ideiglenes = self::kertAllapotFajl() . '.tmp';
+        if (@file_put_contents($ideiglenes, $json) !== false && @rename($ideiglenes, self::kertAllapotFajl())) {
+            $this->kertMentve = $json;
+        }
+    }
+
+    private function keresekBetolt(): void
+    {
+        $lista = [];
+        foreach (Adatbazis::keresek() as $k) {
+            if (!is_array($k) || !isset($k['azon'], $k['ido'], $k['allapot'])) {
+                continue;
+            }
+            if ($k['allapot'] === 'kereses') {
+                $k['allapot'] = 'elutasitva';
+                $k['ok'] = Zenekeres::UJRAINDULT;
+            }
+            $lista[] = $k;
+        }
+        $this->keresek->lista = $lista;
+        $this->keresekValtoztak = true;
+        $adat = is_file(self::kertAllapotFajl()) ? json_decode((string)file_get_contents(self::kertAllapotFajl()), true) : null;
+        $kert = [];
+        if (is_array($adat)) {
+            foreach ((array)($adat['kert'] ?? []) as $e) {
+                $helyi = is_string($e['helyi'] ?? null) && $e['helyi'] !== '' && is_file($e['helyi']) ? $e['helyi'] : null;
+                $yt = (string)($e['yt'] ?? '');
+                if ($helyi === null && $yt === '') {
+                    continue;
+                }
+                $kert[] = new Szam((string)($e['cim'] ?? ''), $helyi, $yt, szavazat: (int)($e['szavazat'] ?? 0));
+            }
+            $this->zene->kertVisszatolt($kert);
+            $this->keresSzerver->allapotBetolt($adat);
+        }
+        if ($kert || $lista) {
+            $this->log('Zenekérések visszatöltve: ' . count($kert) . ' kért szám a sorban, ' . count($lista) . ' kérés');
+        }
+    }
+
     private function zenekeresKesz(string $azon, array $eredmeny): void
     {
         $this->keresekValtoztak = true;
@@ -869,26 +929,38 @@ final class Vezerlo
                 return;
             }
             $tragar = Dalszoveg::tragar($szoveg, $this->b['szuro_erzekenyseg']);
+            $felirat = $eredmeny['felirat'] ?? null;
+            $feliratTragar = is_array($felirat) && Szuro::tragar($felirat, $this->b['szuro_erzekenyseg']);
+            $jel = is_array($eredmeny['jel'] ?? null) ? $eredmeny['jel'] : null;
+            $nemZene = $jel !== null ? YouTube::nemZene($jel) : '';
             $k = $this->keresek->talalat($azon, $talalat['yt'], $talalat['cim'], $talalat['hossz'], $this->b['zenekeres_max_perc'],
-                $this->b['zenekeres_tiltott'], $talalat['korhatar'], $this->szuro, $this->b['szuro_korhataros'], $tragar,
-                $this->zene->tiltottE($talalat['yt'], $talalat['cim']), (int)$this->b['zenekeres_min_mp']);
+                $this->b['zenekeres_tiltott'], $talalat['korhatar'], $this->szuro, $this->b['szuro_korhataros'], $tragar || $feliratTragar,
+                $this->zene->tiltottE($talalat['yt'], $talalat['cim']), (int)$this->b['zenekeres_min_mp'], $nemZene);
             if ($tragar) {
                 $this->log("Zenekérés elutasítva, trágár szöveg: {$talalat['cim']} (" . Szuro::ertekelesSzoveg($szoveg['ertekeles']) . ')');
+            } elseif ($feliratTragar) {
+                $this->log("Zenekérés elutasítva, trágár a YouTube-felirat: {$talalat['cim']} (" . Szuro::ertekelesSzoveg($felirat) . ')');
+            }
+            if ($nemZene !== '') {
+                $this->log("Zenekérés elutasítva, nem zene (" . ($jel['kategoria'] ?: 'álló videó') . "): {$talalat['cim']}");
             }
             if ($radio !== '') {
                 $this->keresek->megjegyzes($azon, 'Rádiós változat (radio edit), mert az eredeti túl hosszú.');
             }
             if ($k['allapot'] === 'varakozik') {
-                $this->kertSzamKesz($azon, $szoveg, $this->b['szuro_dalszoveg'], $radio !== '');
+                $this->kertSzamKesz($azon, $szoveg, $this->b['szuro_dalszoveg'], $radio !== '', $jel !== null && YouTube::ketes($jel));
             }
         } catch (Hiba) {
         }
     }
 
-    private function kertSzamKesz(string $azon, ?array $szoveg, bool $szovegKell, bool $radio): void
+    private function kertSzamKesz(string $azon, ?array $szoveg, bool $szovegKell, bool $radio, bool $ketes = false): void
     {
         $megjegyzes = null;
-        if ($szovegKell && ($szoveg === null || !$szoveg['talalt'])) {
+        $talalt = $szoveg !== null && $szoveg['talalt'];
+        if ($ketes && !$talalt) {
+            $megjegyzes = 'Lehet, hogy nem zene (nincs dalszövege), kézzel ellenőrizd.';
+        } elseif ($szovegKell && ($szoveg === null || !$szoveg['talalt'])) {
             $megjegyzes = $szoveg === null ? 'A dalszöveg-szolgáltatás nem érhető el, kézzel ellenőrizd.' : 'Nincs meg a dalszövege, kézzel ellenőrizd.';
         } elseif ($szoveg !== null && !$radio) {
             $megjegyzes = $szoveg['instrumental'] ? 'Instrumentális' : 'Dalszöveg: ' . Szuro::ertekelesSzoveg($szoveg['ertekeles']);
@@ -896,7 +968,7 @@ final class Vezerlo
         if ($megjegyzes !== null) {
             $this->keresek->megjegyzes($azon, $megjegyzes);
         }
-        $ellenorzott = !$szovegKell || ($szoveg !== null && $szoveg['talalt']);
+        $ellenorzott = (!$szovegKell || $talalt) && (!$ketes || $talalt);
         $k = $this->keresek->keres($azon);
         if ($this->b['zenekeres_auto'] && $ellenorzott && $this->keresek->automatikusHelye()) {
             try {

@@ -200,3 +200,58 @@ def radio_edit(eredeti_cim: str, max_mp: int) -> tuple[str, str, int, int] | Non
     if teljes is None or not teljes[0] or not 0 < teljes[2] <= max_mp:
         return None
     return teljes
+
+
+NEM_ZENE_KATEGORIAK = {"Comedy", "Gaming", "News & Politics", "Howto & Style", "Science & Technology", "Sports",
+                       "Pets & Animals", "Autos & Vehicles", "Travel & Events", "Nonprofits & Activism"}
+KETES_KATEGORIAK = {"Entertainment", "People & Blogs", "Film & Animation", "Education"}
+
+
+@dataclass(frozen=True)
+class Jelek:
+    kategoria: str = ""
+    allo: bool = False
+    felirat_url: str = ""
+
+    @property
+    def nem_zene(self) -> str:
+        if self.allo:
+            return "Rövid videó (Shorts) nem kérhető, csak zene."
+        if self.kategoria in NEM_ZENE_KATEGORIAK:
+            return "Ez videónak tűnik, nem zenének. Csak zenét lehet kérni."
+        return ""
+
+    @property
+    def ketes(self) -> bool:
+        return self.kategoria in KETES_KATEGORIAK
+
+
+def jelek_infobol(info: Any) -> Jelek:
+    kategoriak = info.get("categories") or []
+    szelesseg, magassag = int(info.get("width") or 0), int(info.get("height") or 0)
+    url = " ".join(str(info.get(k) or "") for k in ("webpage_url", "original_url"))
+    allo = "/shorts/" in url or info.get("media_type") == "short" or (0 < szelesseg < magassag)
+    feliratok = info.get("automatic_captions") or {}
+    nyelv = next((n for n in feliratok if n.endswith("-orig")), None) or (info.get("language") or "")
+    formatum = next((f for f in feliratok.get(nyelv) or [] if f.get("ext") == "json3"), None)
+    return Jelek(str(kategoriak[0]) if kategoriak else "", allo, str(formatum["url"]) if formatum else "")
+
+
+def jelek(azonosito: str) -> Jelek:
+    import yt_dlp
+
+    with yt_dlp.YoutubeDL(_opciok(noplaylist=True)) as ydl:
+        info = ydl.extract_info(f"https://www.youtube.com/watch?v={azonosito}", download=False) or {}
+    return jelek_infobol(info)
+
+
+def felirat_szoveg(adat: dict) -> str:
+    return " ".join(s.get("utf8", "") for e in adat.get("events") or [] for s in e.get("segs") or [])
+
+
+def felirat(url: str) -> str:
+    import json
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=20) as valasz:
+        return felirat_szoveg(json.load(valasz))

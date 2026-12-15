@@ -190,10 +190,16 @@ Szabályok, amelyeket a program magától betart:
 - **Tiltólista:** soronként egy szó vagy előadó; ha a kérésben vagy a talált címben szerepel, a kérés nem megy át.
 - Ugyanazt a számot nem lehet kétszer kérni, amíg az előző vár vagy szólni fog, és a már lejátszottat is csak
   legalább 12 óra múlva.
-- **Trágár szöveg:** a dalszöveg-szűrőn fennakadó szám nem kérhető, és nem fogy vele a napi keret.
+- **Trágár szöveg:** a dalszöveg-szűrőn fennakadó szám nem kérhető, és nem fogy vele a napi keret. A program a
+  YouTube automatikus feliratát is átnézi: a YouTube ott `[ __ ]` jellel takarja el a káromkodást, és ez erős
+  szónak számít, így a dalszöveg nélküli számok is fennakadnak.
+- **Csak zene kérhető:** a Shorts-link, az álló (telefonos) videó és a nem zenei kategóriájú videó (vígjáték,
+  játék, hírek, oktatóvideó, tudomány, sport stb.) nem kérhető. A szórakoztató, vlog-, film- és oktatási
+  kategóriájú, dalszöveg nélküli találat nem megy át magától, hanem kézi jóváhagyásra vár.
 - Csak YouTube-ról keres; más weboldal linkjét nem fogadja el. Spotify forrás mellett a kért szám nem
   játszható le (mappa, MP3 vagy YouTube forrás kell).
-- A kérések a program újraindításáig maradnak meg.
+- A kérések, a kért számok sora és a szavazatok újraindítás után is megmaradnak. Az újraindításkor épp keresés
+  alatt álló kérést a program elutasítja („kérd újra”), és ez nem fogy a napi keretből.
 
 ### Moderálás
 

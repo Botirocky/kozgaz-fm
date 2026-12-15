@@ -8,6 +8,7 @@ use DateTimeImmutable;
 
 final class Zenekeres
 {
+    public const UJRAINDULT = 'A gép újraindult keresés közben, kérd újra.';
     public const MAX_SZOVEG = 150;
     public const MAX_NEV = 30;
     public const MAX_VARAKOZO = 40;
@@ -89,6 +90,9 @@ final class Zenekeres
         if (!is_array($r) || !in_array($r['scheme'] ?? '', ['http', 'https'], true)
             || !in_array(strtolower($r['host'] ?? ''), self::YOUTUBE_GAZDAK, true)) {
             throw new Hiba('Csak YouTube-link vagy a szám címe adható meg.', 'bad_link', 422);
+        }
+        if (str_starts_with(strtolower($r['path'] ?? ''), '/shorts')) {
+            throw new Hiba('Rövid videó (Shorts) nem kérhető, csak zene.', 'bad_link', 422);
         }
         return $cim;
     }
@@ -194,7 +198,7 @@ final class Zenekeres
 
     public function talalat(string $azon, string $yt, string $cim, int $hossz, int $maxPerc, array $tiltott, int $korhatar = 0,
                             ?Szuro $szuro = null, bool $korhatarTiltas = true, bool $tragarSzoveg = false, bool $tiltottSzam = false,
-                            int $minMp = 0): array
+                            int $minMp = 0, string $nemZene = ''): array
     {
         $k = &$this->keres($azon);
         if ($k['allapot'] !== 'kereses') {
@@ -213,6 +217,7 @@ final class Zenekeres
         };
         $ok = match (true) {
             $tiltottSzam => 'Ezt a számot a rendszergazda letiltotta.',
+            $nemZene !== '' => $nemZene,
             $korhatarTiltas && $korhatar >= Szuro::KORHATAR => 'Korhatáros videó nem kérhető.',
             self::tiltottE($cim, $tiltott) || ($szuro && $szuro->talalat($cim) !== null) => 'A szám nem engedélyezett.',
             $tragarSzoveg => 'A szám szövege túl trágár a szünetzenéhez.',

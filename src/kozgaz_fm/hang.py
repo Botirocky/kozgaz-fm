@@ -995,6 +995,16 @@ class ZeneLejatszo(QObject):
         self.index = next(i for i, s in enumerate(self.szamok) if s is most)
         self.lista_valtozott.emit()
 
+    def kert_mentesre(self) -> list[Szam]:
+        if self.spotify_mod or not self.szamok:
+            return [s for s in self._fuggo_kert if s.kert]
+        return [s for _, s in self.kert_sor()] + [s for s in self._fuggo_kert if s.kert]
+
+    def kert_visszatolt(self, szamok: list[Szam]) -> None:
+        for s in szamok:
+            s.kert = s.keresbol = True
+        self._fuggo_kert.extend(szamok)
+
     def kert_sor(self) -> list[tuple[int, Szam]]:
         if self.spotify_mod or not self.szamok:
             return []

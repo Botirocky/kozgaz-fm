@@ -116,6 +116,11 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.24.0
+- Song requests survive a restart: the request list, the queue of accepted songs and the votes are saved and come back when the app (or the web server) starts again. A request that was still being searched is refused with "restarted, please request again" and does not count against the daily limit.
+- Profanity filter also reads YouTube's own captions. YouTube hides swear words as `[ __ ]` in its automatic captions; each one now counts as a strong word, so songs without lyrics on LRCLIB are caught too.
+- Only music can be requested: Shorts links, vertical videos and clearly non-music categories (comedy, gaming, news, how-to, science, sports…) are refused. Entertainment, vlog, film and education videos without lyrics are no longer accepted automatically; they wait for manual approval.
+
 ### 1.23.2
 - Fix: requested songs are now always ordered by votes. Before, the next requested song after a break (for example one requested the day before) was treated as "now playing" and never moved, even if other songs had more votes.
 

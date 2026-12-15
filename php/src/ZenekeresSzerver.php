@@ -28,6 +28,21 @@ final class ZenekeresSzerver
         $this->szavazatok = new Szavazatok();
     }
 
+    public function allapot(): array
+    {
+        return ['szavazatok' => array_map(static fn(array $e) => array_keys($e), $this->szavazatok->leadott),
+            'tavoli' => array_keys($this->tavoli), 'nyugta' => $this->nyugta];
+    }
+
+    public function allapotBetolt(array $adat): void
+    {
+        foreach ((array)($adat['szavazatok'] ?? []) as $azon => $eszkozok) {
+            $this->szavazatok->leadott[(string)$azon] = array_fill_keys(array_map('strval', (array)$eszkozok), true);
+        }
+        $this->tavoli = array_fill_keys(array_map('strval', (array)($adat['tavoli'] ?? [])), true);
+        $this->nyugta = (int)($adat['nyugta'] ?? 0);
+    }
+
     public static function szerverCim(string $cim): string
     {
         $cim = rtrim(trim($cim), '/');

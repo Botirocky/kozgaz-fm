@@ -442,3 +442,32 @@ def test_ejjeli_torles_csak_bekapcsolva_uriti_a_sort(k, be):
         assert (elfogadott.allapot, fuggo.allapot, v.kivett) == ("levett", "elutasitva", ["yt"])
     else:
         assert (elfogadott.allapot, fuggo.allapot, v.kivett) == ("elfogadva", "kereses", [])
+
+
+def test_shorts_link_tiltott():
+    from kozgaz_fm.zenekeres import youtube_cel
+    with pytest.raises(KeresHiba):
+        youtube_cel("https://www.youtube.com/shorts/abcdefghijk")
+
+
+def test_nem_zene_elutasitva():
+    from kozgaz_fm.zenekeres import Keresek
+    ks = Keresek()
+    k = ks.uj("valami", "", "e1", "1.2.3.4", 5, [])
+    ks.talalat(k.azon, "abcdefghijk", "Valami videó", 200, 5, [], nem_zene="Csak zenét lehet kérni.")
+    assert k.allapot == "elutasitva" and k.ok == "Csak zenét lehet kérni."
+
+
+def test_allapot_mentes_korbe(tmp_path):
+    from datetime import datetime, timedelta
+
+    from kozgaz_fm.zenekeres import UJRAINDULT, Keres, allapot_betolt, allapot_ment, keres_szotar, keres_szotarbol
+    regi = Keres("a1", "szam", "", "e1", "1.2.3.4", datetime.now() - timedelta(hours=20), allapot="elfogadva",
+                 cim="Szám", yt="abcdefghijk", hossz=200)
+    fut = Keres("a2", "masik", "", "e2", "1.2.3.4", datetime.now())
+    ut = tmp_path / "zenekeresek.json"
+    allapot_ment(ut, {"keresek": [keres_szotar(regi), keres_szotar(fut)]})
+    vissza = [keres_szotarbol(e) for e in allapot_betolt(ut)["keresek"]]
+    assert vissza[0] == regi
+    assert vissza[1] is not None and vissza[1].allapot == "elutasitva" and vissza[1].ok == UJRAINDULT
+    assert allapot_betolt(tmp_path / "nincs.json") == {}

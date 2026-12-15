@@ -16,4 +16,4 @@ spl_autoload_register(static function (string $osztaly): void {
     }
 });
 
-const KFM_VERZIO = '1.23.2';
+const KFM_VERZIO = '1.24.0';

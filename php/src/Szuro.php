@@ -166,14 +166,17 @@ final class Szuro
         return $enyhe ? self::SULY_ENYHE : 0;
     }
 
+    public const YT_CENZURA = '/\[[\s\x{00A0}]*_{2,}[\s\x{00A0}]*\]/u';
+
     public static function ertekel(string $szoveg): array
     {
+        $szoveg = (string)preg_replace(self::YT_CENZURA, ' ', $szoveg, -1, $cenzurazott);
         $szavak = self::szavakKibontva($szoveg);
-        $db = [self::SULY_EROS => 0, self::SULY_KOZEPES => 0, self::SULY_ENYHE => 0, 0 => 0];
+        $db = [self::SULY_EROS => $cenzurazott, self::SULY_KOZEPES => 0, self::SULY_ENYHE => 0, 0 => 0];
         foreach ($szavak as $szo) {
             $db[self::fokozat($szo)]++;
         }
-        return ['szavak' => count($szavak), 'eros' => $db[self::SULY_EROS], 'kozepes' => $db[self::SULY_KOZEPES],
+        return ['szavak' => count($szavak) + $cenzurazott, 'eros' => $db[self::SULY_EROS], 'kozepes' => $db[self::SULY_KOZEPES],
             'enyhe' => $db[self::SULY_ENYHE]];
     }
 

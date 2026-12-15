@@ -191,3 +191,9 @@ def test_rovid_szoveg_nem_billenti_at_a_surusegi_hatart():
 
 def test_ismeretlen_erzekenyseg_normalkent_mukodik():
     assert ertekel(_szoveg("fuck", 5)).tragar("ilyen nincs")
+
+
+def test_youtube_cenzura_eros_szo():
+    from kozgaz_fm.szuro import ertekel
+    e = ertekel("hozd vissza azt a [\xa0__\xa0] fogót " * 3 + "a [ __ ] " * 3)
+    assert e.eros == 6 and e.tragar("normal")

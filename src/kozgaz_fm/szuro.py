@@ -129,12 +129,16 @@ class Ertekeles:
                 f"({self.suruseg:.1f} pont/100 szó)")
 
 
+YT_CENZURA = re.compile(r"\[\s*_{2,}\s*\]")
+
+
 def ertekel(szoveg: str) -> Ertekeles:
+    szoveg, cenzurazott = YT_CENZURA.subn(" ", szoveg)
     szavak = szavak_kibontva(szoveg)
-    darab = {SULY_EROS: 0, SULY_KOZEPES: 0, SULY_ENYHE: 0, 0: 0}
+    darab = {SULY_EROS: cenzurazott, SULY_KOZEPES: 0, SULY_ENYHE: 0, 0: 0}
     for szo in szavak:
         darab[_fokozat(szo)] += 1
-    return Ertekeles(len(szavak), darab[SULY_EROS], darab[SULY_KOZEPES], darab[SULY_ENYHE])
+    return Ertekeles(len(szavak) + cenzurazott, darab[SULY_EROS], darab[SULY_KOZEPES], darab[SULY_ENYHE])
 
 
 def _minta(szo: str) -> str | None:
