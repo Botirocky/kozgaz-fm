@@ -86,6 +86,7 @@ from kozgaz_fm.webpanel import WebPanel
 from kozgaz_fm.zene_szinkron import FORRAS_NEV, ZeneSzinkron
 from kozgaz_fm.zenekeres import (
     TELEFON_TILTAS_NAP,
+    UZEMSZUNET,
     Keres,
     Keresek,
     KeresHiba,
@@ -867,6 +868,8 @@ class Vezerlo(QObject):
     def zenekeres_uj(self, szoveg: str, nev: str, eszkoz: str, ip: str, azon: str = "") -> Keres:
         if not self.b.zenekeres:
             raise KeresHiba("disabled", "A zenekérés most nincs bekapcsolva.")
+        if self.b.zenekeres_uzemszunet in UZEMSZUNET:
+            raise KeresHiba("unavailable", UZEMSZUNET[self.b.zenekeres_uzemszunet])
         if self.telefon_tiltott(eszkoz, ip):
             raise KeresHiba("device_blocked", "Erről a telefonról most nem kérhetsz számot.")
         k = self.keresek.uj(szoveg, nev, eszkoz, ip, self.b.zenekeres_napi, self.b.zenekeres_tiltott, self.szuro,

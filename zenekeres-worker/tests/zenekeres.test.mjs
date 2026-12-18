@@ -176,3 +176,12 @@ test("szavazás: új link (új eszköz) ugyanarról az IP-ről nem szavazhat új
   assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("198.51.100.4"))).test.error.code, "already_voted");
   assert.equal((await diak(ujEszkoz(), "POST", { szavaz: azon }, v6("198.51.100.5"))).statusz, 200);
 });
+
+test("üzemszünet oka a kérőoldalra jut, ismeretlen ok nem", async () => {
+  await gepKor({ aktiv: false }, [], KULCS, { nyilvanos: { aktiv: false, uzemszunet: "terheles", napi: 2, sor: [], eszkozok: {} } });
+  const a = (await diak(ujEszkoz())).test.data;
+  assert.equal(a.aktiv, false);
+  assert.equal(a.uzemszunet, "terheles");
+  await gepKor({ aktiv: false }, [], KULCS, { nyilvanos: { aktiv: false, uzemszunet: "<b>x</b>", napi: 2, sor: [], eszkozok: {} } });
+  assert.equal((await diak(ujEszkoz())).test.data.uzemszunet, "");
+});

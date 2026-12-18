@@ -33,6 +33,16 @@ ALLAPOT_NEVEK = {
 }
 
 
+UZEMSZUNET = {
+    "karbantartas": "Karbantartás miatt a zenekérés jelenleg nem elérhető.",
+    "terheles": "Túlterheltség miatt a zenekérés jelenleg nem elérhető.",
+}
+
+
+def zenekeres_nyitva(b) -> bool:
+    return b.zenekeres and b.zenekeres_uzemszunet not in UZEMSZUNET
+
+
 class KeresHiba(Exception):
     def __init__(self, kod: str, uzenet: str) -> None:
         super().__init__(uzenet)

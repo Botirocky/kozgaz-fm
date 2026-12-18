@@ -177,3 +177,10 @@ def test_kuld_valasz(monkeypatch):
     monkeypatch.setattr(zenekeres_szerver.urllib.request, "urlopen", nyit)
     assert zenekeres_szerver.kuld("https://zene.example", "titok", {}) == {"uj": []}
     assert kapott["fejlec"] == "titok"
+
+
+def test_uzemszunet_lezarja_a_kerest(sz):
+    sz.v.b.zenekeres_uzemszunet = "karbantartas"
+    assert not sz._beallitasok()["aktiv"]
+    ny = sz._nyilvanos()
+    assert not ny["aktiv"] and ny["uzemszunet"] == "karbantartas"

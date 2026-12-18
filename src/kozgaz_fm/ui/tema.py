@@ -292,6 +292,7 @@ def stilus() -> str:
                    padding: 7px 16px; color: {s['szoveg']}; font-weight: 500; }}
     QPushButton:hover {{ background: {s['keret']}; border-color: {s['keret_hover']}; }}
     QPushButton:pressed {{ background: {s['keret_eros']}; }}
+    QPushButton:checked {{ background: {s['kek_halvany']}; border-color: {s['kek']}; color: {s['kek']}; }}
     QPushButton:disabled {{ color: {s['tiltott']}; border-color: {s['keret']}; background: {s['felulet']}; }}
     QPushButton:focus {{ outline: none; border-color: {s['kek']}; }}
     QPushButton[szerep="fo"] {{ background: {s['gomb_kek']}; color: #FFFFFF; border-color: {s['gomb_kek']}; }}

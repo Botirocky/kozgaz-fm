@@ -219,6 +219,7 @@ async function diakAllapot(db, eszkoz, ip = "") {
   })) : [];
   return {
     aktiv: elerheto && Boolean(ny?.aktiv ?? g.aktiv),
+    uzemszunet: elerheto && ["karbantartas", "terheles"].includes(ny?.uzemszunet) ? ny.uzemszunet : "",
     elerheto,
     auto: Boolean(ny?.auto ?? g.auto),
     cim: String(ny?.cim ?? g.cim),

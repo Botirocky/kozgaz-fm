@@ -180,6 +180,11 @@ function sorElem(k) {
   return li;
 }
 
+const UZEMSZUNET = {
+  karbantartas: "Karbantartás miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!",
+  terheles: "Túlterheltség miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!",
+};
+
 function megjelenit(a) {
   betoltve = true;
   $("betolt").hidden = true;
@@ -197,9 +202,9 @@ function megjelenit(a) {
   $("szabaly-szuro").hidden = !szurok;
   if (szurok) $("szabaly-szuro").textContent = `${szurok[0].toUpperCase()}${szurok.slice(1)} szám nem kerül adásba, ezt a rendszer ellenőrzi.`;
   $("kikapcsolva").hidden = a.aktiv;
-  $("kikapcsolva-szoveg").textContent = a.elerheto
+  $("kikapcsolva-szoveg").textContent = UZEMSZUNET[a.uzemszunet] || (a.elerheto
     ? "A zenekérés most nincs bekapcsolva. Nézz vissza később!"
-    : "Az iskolarádió most nem elérhető (például tanítási időn kívül). Nézz vissza később!";
+    : "Az iskolarádió most nem elérhető (például tanítási időn kívül). Nézz vissza később!");
   $("urlap").hidden = !a.aktiv;
   if (a.aktiv) robotIndit();
   const maradek = $("maradek");

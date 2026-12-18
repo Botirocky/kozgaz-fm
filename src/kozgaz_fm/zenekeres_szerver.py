@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from kozgaz_fm import __version__, hatter
-from kozgaz_fm.zenekeres import KeresHiba, Szavazatok
+from kozgaz_fm.zenekeres import KeresHiba, Szavazatok, zenekeres_nyitva
 
 if TYPE_CHECKING:
     from kozgaz_fm.vezerlo import Vezerlo
@@ -104,8 +104,8 @@ class ZenekeresSzerver(QObject):
     def _beallitasok(self) -> dict:
         b = self.v.b
         ma = datetime.now().date().isoformat()
-        return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
-                "max_perc": b.zenekeres_max_perc, "min_mp": b.zenekeres_min_mp,
+        return {"aktiv": zenekeres_nyitva(b), "auto": b.zenekeres_auto, "cim": b.kijelzo_cim,
+                "napi": b.zenekeres_napi, "max_perc": b.zenekeres_max_perc, "min_mp": b.zenekeres_min_mp,
                 "tiltott_telefonok": [t.kulcs for t in b.tiltott_telefonok if t.ig >= ma]}
 
     def _helyek(self) -> dict[str, int]:
@@ -124,7 +124,8 @@ class ZenekeresSzerver(QObject):
                       if k.azon in self._tavoli and k.allapot == "elfogadva" and k.cim),
                      key=lambda e: (e["hely"] == 0, e["hely"]))[:30]
         eszkozok = {k.eszkoz for k in self.v.keresek.mai()} | {e for v in self.szavazatok.leadott.values() for e in v}
-        return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
+        return {"aktiv": zenekeres_nyitva(b), "uzemszunet": b.zenekeres_uzemszunet, "auto": b.zenekeres_auto,
+                "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
                 "max_perc": b.zenekeres_max_perc, "min_mp": b.zenekeres_min_mp, "szuro_dalszoveg": b.szuro_dalszoveg,
                 "szuro_korhataros": b.szuro_korhataros, "sor": sor,
                 "eszkozok": {e: {"maradek": self.v.keresek.maradek(e, b.zenekeres_napi),

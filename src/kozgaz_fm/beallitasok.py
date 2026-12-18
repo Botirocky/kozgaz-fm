@@ -180,6 +180,7 @@ class Beallitasok:
     web_jelszo: str = ""
     zenekeres: bool = False
     zenekeres_auto: bool = True
+    zenekeres_uzemszunet: str = ""
     zenekeres_napi: int = 2
     zenekeres_max_perc: int = 5
     zenekeres_min_mp: int = 80

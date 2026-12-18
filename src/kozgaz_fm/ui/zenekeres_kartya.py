@@ -27,7 +27,7 @@ from kozgaz_fm.ui.elemek import Kartya, cimke, gomb, kapcsolo, sor
 from kozgaz_fm.ui.qr import qr_pixmap, qr_png
 from kozgaz_fm.ui.tema import SZIN, ikon
 from kozgaz_fm.vezerlo import Vezerlo
-from kozgaz_fm.zenekeres import KeresHiba, szam_cim
+from kozgaz_fm.zenekeres import UZEMSZUNET, KeresHiba, szam_cim
 from kozgaz_fm.zenekeres_szerver import SzerverHiba, szerver_cim
 
 QR_MERET = 180
@@ -45,6 +45,12 @@ class ZenekeresKartya(Kartya):
                        "halvany", sortores=True))
         self.be = kapcsolo("Zenekérés bekapcsolása", b.zenekeres)
         self.be.toggled.connect(self._bekapcsol)
+        self.karbantartas = gomb("Karbantartás", tipp="A kérőoldal kiírja: karbantartás miatt jelenleg nem elérhető")
+        self.terheles = gomb("Túlterheltség", tipp="A kérőoldal kiírja: túlterheltség miatt jelenleg nem elérhető")
+        for g, ok in ((self.karbantartas, "karbantartas"), (self.terheles, "terheles")):
+            g.setCheckable(True)
+            g.setChecked(b.zenekeres_uzemszunet == ok)
+            g.clicked.connect(lambda be, ok=ok: self._uzemszunet(ok if be else ""))
         self.auto = kapcsolo("Automatikus hozzáadás jóváhagyás nélkül", b.zenekeres_auto,
                              "A cím-, korhatár- és dalszöveg-szűrőn átment szám azonnal a lejátszási sorba kerül")
         self.auto.toggled.connect(lambda e: self._allit("zenekeres_auto", e))
@@ -120,8 +126,9 @@ class ZenekeresKartya(Kartya):
         bal = QGridLayout()
         bal.addWidget(self.be, 0, 0)
         bal.addWidget(self.auto, 1, 0)
-        bal.addLayout(racs, 2, 0)
-        bal.addWidget(self.qr, 0, 1, 3, 1, Qt.AlignmentFlag.AlignTop)
+        bal.addLayout(sor(cimke("Kérőoldal szüneteltetése:"), self.karbantartas, self.terheles, None), 2, 0)
+        bal.addLayout(racs, 3, 0)
+        bal.addWidget(self.qr, 0, 1, 4, 1, Qt.AlignmentFlag.AlignTop)
         bal.setColumnStretch(0, 1)
         bal.setHorizontalSpacing(24)
         self.add(bal)
@@ -151,6 +158,13 @@ class ZenekeresKartya(Kartya):
     def _allit(self, mezo: str, ertek) -> None:
         setattr(self.v.b, mezo, ertek)
         self.v.mentes_kesobb()
+
+    def _uzemszunet(self, ok: str) -> None:
+        self.v.b.zenekeres_uzemszunet = ok
+        self.karbantartas.setChecked(ok == "karbantartas")
+        self.terheles.setChecked(ok == "terheles")
+        self.v.log(f"Zenekérés: {UZEMSZUNET[ok]}" if ok else "Zenekérés: újra elérhető")
+        self.v.mentes()
 
     def _bekapcsol(self, be: bool) -> None:
         self.v.b.zenekeres = be

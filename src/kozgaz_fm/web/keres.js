@@ -44,6 +44,10 @@ function megjelenit(a) {
     ? "Írd be a szám előadóját és címét, vagy másold be a YouTube-linkjét. Ha a szöveg rendben van, automatikusan bekerül a szünetzenébe."
     : "Írd be a szám előadóját és címét, vagy másold be a YouTube-linkjét. A kérést jóváhagyás után játsszuk le, a következő szünetek egyikében.";
   $("kikapcsolva").hidden = a.aktiv;
+  $("kikapcsolva").textContent = {
+    karbantartas: "Karbantartás miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!",
+    terheles: "Túlterheltség miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!",
+  }[a.uzemszunet] || "A zenekérés most nincs bekapcsolva. Nézz vissza később!";
   $("urlap").hidden = !a.aktiv;
   $("maradek").textContent = a.maradek
     ? `Ma még ${a.maradek} számot kérhetsz. ${hosszSzabaly(a)}`

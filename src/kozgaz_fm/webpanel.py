@@ -43,7 +43,7 @@ from kozgaz_fm.orarend import CSENGOK, KULONLEGES, Szakasz, Tipus, allapot
 from kozgaz_fm.tartalek import eletjel, szinkron_adat
 from kozgaz_fm.utvonalak import csomag_mappa
 from kozgaz_fm.zar import PinHiba, Zar
-from kozgaz_fm.zenekeres import KeresHiba
+from kozgaz_fm.zenekeres import KeresHiba, zenekeres_nyitva
 
 naplo = logging.getLogger(__name__)
 
@@ -710,7 +710,8 @@ class WebMuveletek(_Fosszal):
 
     def zenekeres_allapot(self, _adat: dict, _ip: str, eszkoz: str) -> dict:
         b = self.v.b
-        return {"aktiv": b.zenekeres, "auto": b.zenekeres_auto, "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
+        return {"aktiv": zenekeres_nyitva(b), "uzemszunet": b.zenekeres_uzemszunet, "auto": b.zenekeres_auto,
+                "cim": b.kijelzo_cim, "napi": b.zenekeres_napi,
                 "maradek": self.v.keresek.maradek(eszkoz, b.zenekeres_napi), "max_perc": b.zenekeres_max_perc,
                 "min_mp": b.zenekeres_min_mp, "tiltva": self.v.telefon_tiltott(eszkoz),
                 "sajat": [k.nyilvanos() for k in self.v.keresek.sajat(eszkoz)]}
