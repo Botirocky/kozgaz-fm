@@ -838,6 +838,9 @@ final class Vezerlo
         if (!$this->b['zenekeres']) {
             throw new Hiba('A zenekérés most nincs bekapcsolva.', 'disabled', 503);
         }
+        if (isset(Zenekeres::UZEMSZUNET[$this->b['zenekeres_uzemszunet']])) {
+            throw new Hiba(Zenekeres::UZEMSZUNET[$this->b['zenekeres_uzemszunet']], 'unavailable', 503);
+        }
         if ($this->telefonTiltott($eszkoz, $ip)) {
             throw new Hiba('Erről a telefonról most nem kérhetsz számot.', 'device_blocked', 403);
         }

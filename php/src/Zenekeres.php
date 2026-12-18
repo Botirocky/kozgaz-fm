@@ -10,6 +10,10 @@ final class Zenekeres
 {
     public const UJRAINDULT = 'A gép újraindult keresés közben, kérd újra.';
     public const MAX_SZOVEG = 150;
+    public const UZEMSZUNET = [
+        'karbantartas' => 'Karbantartás miatt a zenekérés jelenleg nem elérhető.',
+        'terheles' => 'Túlterheltség miatt a zenekérés jelenleg nem elérhető.',
+    ];
     public const MAX_NEV = 30;
     public const MAX_VARAKOZO = 40;
     public const IP_ORANKENT = 20;
@@ -36,6 +40,11 @@ final class Zenekeres
     private function most(): DateTimeImmutable
     {
         return $this->ido ? ($this->ido)() : new DateTimeImmutable();
+    }
+
+    public static function nyitva(array $b): bool
+    {
+        return $b['zenekeres'] && !isset(self::UZEMSZUNET[$b['zenekeres_uzemszunet'] ?? '']);
     }
 
     public static function nyilvanos(array $k): array

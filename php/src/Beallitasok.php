@@ -118,6 +118,7 @@ final class Beallitasok
             'web_jelszo' => '',
             'zenekeres' => false,
             'zenekeres_auto' => true,
+            'zenekeres_uzemszunet' => '',
             'zenekeres_napi' => 2,
             'zenekeres_max_perc' => 5,
             'zenekeres_min_mp' => 80,

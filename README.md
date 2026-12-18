@@ -116,8 +116,11 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.25.1
+- The *Maintenance* and *Overloaded* buttons are in the web (PHP) version too: *Settings → Song requests*, they take effect at once without pressing Save.
+
 ### 1.25.0
-- Pause the request page with one click: the *Maintenance* and *Overloaded* buttons on the song request card make the students' page say that requests are unavailable because of maintenance or overload. New requests are refused until the button is switched off. (Desktop app only for now.)
+- Pause the request page with one click: the *Maintenance* and *Overloaded* buttons on the song request card make the students' page say that requests are unavailable because of maintenance or overload. New requests are refused until the button is switched off.
 
 ### 1.24.0
 - Song requests survive a restart: the request list, the queue of accepted songs and the votes are saved and come back when the app (or the web server) starts again. A request that was still being searched is refused with "restarted, please request again" and does not count against the daily limit.

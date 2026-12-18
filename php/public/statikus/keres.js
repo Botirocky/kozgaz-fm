@@ -14,6 +14,10 @@ function rajzol(a) {
   document.title = `Zenekérés – ${a.cim || 'Közgáz FM'}`;
   $('#urlap-kartya').hidden = !a.aktiv;
   $('#kikapcsolva').hidden = a.aktiv;
+  $('#kikapcsolva-szoveg').textContent = ({
+    karbantartas: 'Karbantartás miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!',
+    terheles: 'Túlterheltség miatt a zenekérés jelenleg nem elérhető. Nézz vissza később!',
+  })[a.uzemszunet] || 'Próbáld később, vagy szólj a rádiósoknak.';
   $('#most-szol').hidden = !a.most;
   $('#most').textContent = a.most ? `♪ ${a.most}` : '';
   const info = a.tiltva ? 'Erről a telefonról most nem lehet számot kérni.' : `Ma még ${a.maradek} számot kérhetsz (napi ${a.napi}). ${a.min_mp ? `${Math.floor(a.min_mp / 60)}:${String(a.min_mp % 60).padStart(2, '0')} és ${a.max_perc}:00 perc közötti` : `Legfeljebb ${a.max_perc} perces`} lehet – hosszabbnál a rádiós változat szól, ha van.`;

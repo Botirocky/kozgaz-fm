@@ -147,6 +147,9 @@ A diákok telefonról kérhetnek számot a szünetekre. Az ellenőrzésen átmen
    (pl. éjjel), az oldal kiírja, hogy az iskolarádió most nem elérhető.
    **Szerver nélkül:** kapcsold be a webes vezérlést (*Beállítások → Webes vezérlés*); ekkor csak az iskolai
    hálózatra csatlakozott telefonok érik el a gépet (pl. `http://192.168.1.50:8080/keres`).
+   **Szüneteltetés:** a *Karbantartás* vagy a *Túlterheltség* gombbal a kérőoldal kiírja, hogy a zenekérés
+   karbantartás, illetve túlterheltség miatt jelenleg nem elérhető, és nem fogad új kérést. A gomb azonnal
+   érvényes (nem kell Mentés); újra rákattintva kikapcsol.
 3. Megjelenik a kérés-oldal címe és QR-kódja. A QR-kód a folyosói kijelzőn is látszik; a *Plakát (PDF)* gomb
    nyomtatható A4-es plakátot ment a QR-kóddal és a tudnivalókkal, a *QR-kód mentése* csak a kódot.
 4. A diák beírja az előadót és a címet (vagy bemásolja a YouTube-linket), a program megkeresi a YouTube-on.

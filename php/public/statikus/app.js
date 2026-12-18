@@ -812,13 +812,22 @@ const Zene = {
   },
   zenekeresKartya() {
     const r = this.rendszer;
-    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_min_mp', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa', 'zenekeres_ejjeli_torles'], (p, valt) => {
+    return beallitasKartya('Zenekérés diákoktól', ['zenekeres', 'zenekeres_auto', 'zenekeres_napi', 'zenekeres_max_perc', 'zenekeres_min_mp', 'zenekeres_tiltott', 'zenekeres_szerver', 'zenekeres_szerver_kulcs', 'kijelzo_cim', 'zenekeres_oldal', 'zenekeres_mp3', 'zenekeres_mp3_mappa', 'zenekeres_ejjeli_torles'], (p, valt, rajzol) => {
       const tiltott = { szoveg: p.zenekeres_tiltott.join('\n') };
       const oldal = (p.zenekeres_oldal || '').trim() || r.keres_szerver?.oldal || (ALLAPOT.rendszer?.keres_szerver?.oldal) || `${location.origin}/keres`;
       const qr = el('div', { class: 'qr-kep' }, el('img', { src: `/api/v1/qr?szoveg=${encodeURIComponent(oldal)}`, alt: 'QR-kód' }));
       const ks = ALLAPOT.rendszer?.keres_szerver;
       return el('div', {}, kapcsolo(p, 'zenekeres', 'Zenekérés bekapcsolása', '', valt),
         kapcsolo(p, 'zenekeres_auto', 'Automatikus hozzáadás (az ellenőrzött kérés magától a sorba kerül)', '', valt),
+        el('div', { class: 'mezo' }, el('label', { text: 'Kérőoldal szüneteltetése' }), el('div', { class: 'gombsor' },
+          [['karbantartas', 'Karbantartás'], ['terheles', 'Túlterheltség']].map(([ok, felirat]) => {
+            const be = B.beallitasok.zenekeres_uzemszunet === ok;
+            return el('button', { class: be ? 'gomb fo' : 'gomb', text: felirat, 'aria-pressed': String(be), onclick: async () => {
+              B = await api('PATCH', '/api/v1/beallitasok', { valtozasok: { zenekeres_uzemszunet: be ? '' : ok } });
+              uzenet(be ? 'A zenekérés újra elérhető.' : `A kérőoldal kiírja: ${felirat.toLowerCase()} miatt jelenleg nem elérhető.`, 'siker');
+              rajzol();
+            } });
+          })), mezoSugo('A kérőoldal kiírja, hogy a zenekérés karbantartás, illetve túlterheltség miatt jelenleg nem elérhető, és nem fogad új kérést. Újra rákattintva kikapcsol.')),
         el('div', { class: 'mezok ket' }, szam(p, 'zenekeres_napi', 'Napi kérés telefononként', 1, 50, 1, '', valt),
           szam(p, 'zenekeres_max_perc', 'Leghosszabb szám', 1, 60, 1, 'perc', valt, 'Hosszabbnál a rádiós változat (radio edit) szól, ha van.'),
           szam(p, 'zenekeres_min_mp', 'Legrövidebb szám', 0, 600, 10, 'mp', valt, 'Ennél rövidebb szám nem kérhető.')),

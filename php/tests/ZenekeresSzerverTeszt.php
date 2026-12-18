@@ -106,3 +106,19 @@ function teszt_helyi_talalat(): void
     egyezik(null, YouTube::helyiTalalat('Wellhello - Más', ["{$t}/kert", "{$t}/zenek"]));
     exec('rm -rf ' . escapeshellarg($t));
 }
+
+function teszt_uzemszunet_lezarja_a_kerest(): void
+{
+    $b = ['zenekeres' => true, 'zenekeres_uzemszunet' => 'terheles'];
+    egyezik(false, Zenekeres::nyitva($b));
+    egyezik(true, Zenekeres::nyitva(['zenekeres' => true, 'zenekeres_uzemszunet' => '']));
+    egyezik(true, Zenekeres::nyitva(['zenekeres' => true, 'zenekeres_uzemszunet' => 'ismeretlen']));
+    $v = (new ReflectionClass(Vezerlo::class))->newInstanceWithoutConstructor();
+    $v->b = $b;
+    try {
+        $v->zenekeresUj('Queen', '', 'e', '1.2.3.4');
+        egyezik('hiba', 'nincs hiba');
+    } catch (KozgazFM\Hiba $h) {
+        egyezik(Zenekeres::UZEMSZUNET['terheles'], $h->getMessage());
+    }
+}

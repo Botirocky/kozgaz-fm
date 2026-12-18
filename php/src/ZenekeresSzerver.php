@@ -92,7 +92,7 @@ final class ZenekeresSzerver
     {
         $b = $this->v->b;
         $ma = date('Y-m-d');
-        return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'napi' => $b['zenekeres_napi'],
+        return ['aktiv' => Zenekeres::nyitva($b), 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'napi' => $b['zenekeres_napi'],
             'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'],
             'tiltott_telefonok' => array_column(array_filter($b['tiltott_telefonok'], static fn($t) => $t['ig'] >= $ma), 'kulcs')];
     }
@@ -131,7 +131,8 @@ final class ZenekeresSzerver
             $adat[$e] = ['maradek' => $this->v->keresek->maradek($e, (int)$b['zenekeres_napi']), 'szavaztam' => $this->szavazatok->szavaztam($e),
                 'tiltva' => $this->v->telefonTiltott($e)];
         }
-        return ['aktiv' => $b['zenekeres'], 'auto' => $b['zenekeres_auto'], 'cim' => $b['kijelzo_cim'], 'eszkozok' => (object)$adat,
+        return ['aktiv' => Zenekeres::nyitva($b), 'uzemszunet' => $b['zenekeres_uzemszunet'] ?? '', 'auto' => $b['zenekeres_auto'],
+            'cim' => $b['kijelzo_cim'], 'eszkozok' => (object)$adat,
             'max_perc' => $b['zenekeres_max_perc'], 'min_mp' => $b['zenekeres_min_mp'], 'napi' => $b['zenekeres_napi'],
             'szuro_dalszoveg' => $b['szuro_dalszoveg'], 'szuro_korhataros' => $b['szuro_korhataros'], 'sor' => array_slice($sor, 0, 30)];
     }
