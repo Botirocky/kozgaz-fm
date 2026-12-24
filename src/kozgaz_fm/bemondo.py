@@ -145,7 +145,7 @@ class Bemondo(QObject):
         self._beszel = True
         self._espeak_fut = True
         self._utolso_szoveg = szoveg
-        hatter.futtat(lambda: espeak_wav(szoveg, ut), lambda kesz_ut: self._fajl_kesz(generacio, kesz_ut),
+        hatter.surgos(lambda: espeak_wav(szoveg, ut), lambda kesz_ut: self._fajl_kesz(generacio, kesz_ut),
                       lambda e: self._fajl_hiba(generacio, e))
         return True
 

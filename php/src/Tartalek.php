@@ -150,7 +150,7 @@ final class Tartalek
         $this->fut = true;
         $b = ($this->beallitasok)();
         $this->hatter->futtat('tartalek', ['cim' => $b['tartalek_cim'], 'ut' => 'eletjel', 'kulcs' => $b['tartalek_kulcs']],
-            fn(?array $adat) => $this->jelJott($adat ?? []), fn(string $h) => $this->jelHiba($h), 'alap', 15);
+            fn(?array $adat) => $this->jelJott($adat ?? []), fn(string $h) => $this->jelHiba($h), 'tartalek', 15);
     }
 
     private function jelJott(array $adat): void
@@ -202,7 +202,7 @@ final class Tartalek
             fn(?array $adat) => $this->szinkronizalt && ($this->szinkronizalt)($adat ?? []),
             function (string $h): void {
                 $this->hiba = "Szinkron: {$h}";
-            }, 'alap', 20);
+            }, 'tartalek', 20);
     }
 
     public static function lekeres(string $alap, string $ut, string $kulcs): array

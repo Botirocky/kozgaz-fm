@@ -1,5 +1,6 @@
 __lazy_modules__ = [
     "logging",
+    "os",
     "datetime",
     "PySide6.QtCore",
     "PySide6.QtWidgets",
@@ -9,6 +10,7 @@ __lazy_modules__ = [
 ]
 
 import logging
+import os
 from datetime import datetime
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -107,10 +109,17 @@ class Frissito(QObject):
             return frissites.telepit(csomag, self.mod)
 
         def kesz(eredmeny) -> None:
+            try:
+                if self.mod == "windows":
+                    frissites.telepit(eredmeny, self.mod)
+                elif not os.access(eredmeny[0], os.X_OK):
+                    raise FrissitesHiba(f"A frissített program nem indítható, a régi fut tovább: {eredmeny[0]}")
+            except (OSError, FrissitesHiba) as e:
+                hiba(e)
+                return
             self.v.log(f"Frissítés telepítve: {kiadas.verzio}, újraindulás")
             self.v.leallit()
             if self.mod == "windows":
-                frissites.telepit(eredmeny, self.mod)
                 QApplication.exit(0)
                 return
             hatter.leallit()

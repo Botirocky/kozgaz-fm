@@ -8,7 +8,7 @@ final class Qr
 {
     public static function matrix(string $szoveg, string $szint = 'H'): array
     {
-        $f = proc_open(['qrencode', '-t', 'ASCII', '-m', '0', '-l', $szint, '-o', '-', $szoveg], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $csovek);
+        $f = proc_open(['qrencode', '-t', 'ASCII', '-m', '0', '-l', $szint, '-o', '-', '--', $szoveg], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $csovek);
         if (!is_resource($f)) {
             return [];
         }

@@ -2,8 +2,13 @@
 const $ = (s) => document.querySelector(s);
 const ALLAPOT_OSZTALY = { kereses: '', varakozik: 'sarga', elfogadva: 'kek', szol: 'zold', elutasitva: 'piros', levett: '' };
 let utolso = null;
+function ujj() {
+  const n = navigator;
+  return encodeURIComponent([n.userAgent, (n.languages || []).join(','), n.platform, n.hardwareConcurrency, n.maxTouchPoints,
+    screen.width, screen.height, devicePixelRatio].join('|')).slice(0, 1000);
+}
 async function keres(metodus, torzs) {
-  const v = await fetch('/api/v1/zenekeres', { method: metodus, headers: { 'Content-Type': 'application/json', 'X-Kozgaz-FM': '1' }, body: torzs ? JSON.stringify(torzs) : undefined });
+  const v = await fetch('/api/v1/zenekeres', { method: metodus, headers: { 'Content-Type': 'application/json', 'X-Kozgaz-FM': '1', 'X-Kozgaz-FM-Ujj': ujj() }, body: torzs ? JSON.stringify(torzs) : undefined });
   const j = await v.json().catch(() => ({}));
   if (!v.ok) throw new Error(j.error?.message || 'Hiba történt, próbáld újra.');
   return j.data;

@@ -14,6 +14,7 @@ final class Alkalmazas
 {
     public const SUTI = 'kfm_munkamenet';
     public const ESZKOZ_SUTI = 'kfm_eszkoz';
+    private const TELEFON_NAP = 7;
     public const ELETTARTAM = 12 * 3600;
     public const MAX_TOREK = 64 * 1024;
 
@@ -219,11 +220,34 @@ final class Alkalmazas
     {
         $eszkoz = (string)($_COOKIE[self::ESZKOZ_SUTI] ?? '');
         if (!preg_match('/^[A-Za-z0-9_-]{16,64}$/', $eszkoz)) {
-            $eszkoz = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
+            $eszkoz = $this->telefon('');
             setcookie(self::ESZKOZ_SUTI, $eszkoz, ['expires' => time() + 400 * 86400, 'path' => '/', 'httponly' => true,
                 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
             $_COOKIE[self::ESZKOZ_SUTI] = $eszkoz;
+            return $eszkoz;
         }
+        return $this->telefon($eszkoz);
+    }
+
+    private function telefon(string $eszkoz): string
+    {
+        $uj = static fn(): string => rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
+        $ujj = (string)($_SERVER['HTTP_X_KOZGAZ_FM_UJJ'] ?? '');
+        if ($ujj === '') {
+            return $eszkoz ?: $uj();
+        }
+        $mappa = Utvonalak::mappa('telefonok');
+        $fajl = $mappa . '/' . hash('sha256', "{$this->ip}|{$ujj}");
+        if (is_file($fajl)) {
+            return $eszkoz ?: ((string)file_get_contents($fajl) ?: $uj());
+        }
+        foreach (glob($mappa . '/*') ?: [] as $regi) {
+            if (filemtime($regi) < time() - self::TELEFON_NAP * 86400) {
+                @unlink($regi);
+            }
+        }
+        $eszkoz = $eszkoz ?: $uj();
+        file_put_contents($fajl, $eszkoz, LOCK_EX);
         return $eszkoz;
     }
 

@@ -120,7 +120,7 @@ def test_kozzetetel_csak_valtozaskor(sz, monkeypatch):
     k.yt, k.cim, k.allapot = "a0", k.szoveg, "elfogadva"
     sz._kesz({"uj": [], "szavazatok_uj": [{"id": 7, "azon": "a0", "eszkoz": "s"}]}, [])
     kuldott = []
-    monkeypatch.setattr(zenekeres_szerver.hatter, "futtat", lambda f, ok, hiba: kuldott.append(f))
+    monkeypatch.setattr(zenekeres_szerver.hatter, "surgos", lambda f, ok, hiba: kuldott.append(f))
     monkeypatch.setattr(zenekeres_szerver, "kuld", lambda cim, kulcs, adat: adat)
     sz._kor()
     adat = kuldott[-1]()

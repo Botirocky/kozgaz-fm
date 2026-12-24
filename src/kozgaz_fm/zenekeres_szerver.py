@@ -167,7 +167,7 @@ class ZenekeresSzerver(QObject):
         if self._nyugta:
             adat["szavazat_nyugta"] = self._nyugta
         self._fut = True
-        hatter.futtat(lambda: kuld(cim, kulcs, adat), lambda v: self._kesz(v, allapotok, nyilvanos),
+        hatter.surgos(lambda: kuld(cim, kulcs, adat), lambda v: self._kesz(v, allapotok, nyilvanos),
                       lambda e: self._hibas(str(e)))
 
     def _hibas(self, uzenet: str) -> None:

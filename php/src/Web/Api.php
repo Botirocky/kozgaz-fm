@@ -368,7 +368,7 @@ final class Api
             $matrix = Qr::matrix($szoveg);
             $svg = $matrix ? Qr::plakatSvg($matrix) : '';
         } else {
-            $f = proc_open(['qrencode', '-t', 'SVG', '-m', '2', '-l', 'M', '-o', '-', $szoveg], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $csovek);
+            $f = proc_open(['qrencode', '-t', 'SVG', '-m', '2', '-l', 'M', '-o', '-', '--', $szoveg], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $csovek);
             $svg = is_resource($f) ? (string)stream_get_contents($csovek[1]) : '';
             if (is_resource($f)) {
                 fclose($csovek[1]);

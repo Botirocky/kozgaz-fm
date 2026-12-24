@@ -75,7 +75,7 @@ def test_bemondo_zona_modban_hangfajlt_ad(tmp_path, monkeypatch):
     monkeypatch.setattr(bemondo, "espeak_ut", lambda: "/usr/bin/espeak-ng")
     monkeypatch.setattr(bemondo, "gyorsitotar_mappa", lambda: tmp_path)
     monkeypatch.setattr(bemondo, "espeak_wav", lambda szoveg, ut: ut)
-    monkeypatch.setattr(bemondo.hatter, "futtat", lambda fv, siker=None, hiba=None: siker(fv()))
+    monkeypatch.setattr(bemondo.hatter, "surgos", lambda fv, siker=None, hiba=None: siker(fv()))
     b = bemondo.Bemondo()
     b.zona_mod = True
     kesz, fajlok = [], []
@@ -89,7 +89,7 @@ def test_bemondo_megallitas_eldobja_a_kesot(tmp_path, monkeypatch):
     monkeypatch.setattr(bemondo, "espeak_ut", lambda: "/usr/bin/espeak-ng")
     monkeypatch.setattr(bemondo, "gyorsitotar_mappa", lambda: tmp_path)
     fuggo = []
-    monkeypatch.setattr(bemondo.hatter, "futtat", lambda fv, siker=None, hiba=None: fuggo.append(siker))
+    monkeypatch.setattr(bemondo.hatter, "surgos", lambda fv, siker=None, hiba=None: fuggo.append(siker))
     b = bemondo.Bemondo()
     b.zona_mod = True
     kesz, fajlok = [], []
@@ -180,7 +180,7 @@ def test_espeak_hiba_utan_rendszer_felolvaso(tmp_path, monkeypatch):
 
     def hibas(fv, siker=None, hiba=None):
         hiba(OSError("nincs magyar hang"))
-    monkeypatch.setattr(bemondo.hatter, "futtat", hibas)
+    monkeypatch.setattr(bemondo.hatter, "surgos", hibas)
     b = bemondo.Bemondo()
     b.zona_mod = True
     kimondott = []

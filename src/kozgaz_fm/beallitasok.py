@@ -10,7 +10,7 @@ from dataclasses import MISSING, asdict, dataclass, field, fields
 from datetime import time
 from pathlib import Path
 
-from kozgaz_fm.utvonalak import beallitas_fajl
+from kozgaz_fm.utvonalak import beallitas_fajl, csak_sajat
 
 naplo = logging.getLogger(__name__)
 
@@ -226,10 +226,12 @@ class Beallitasok:
         ut = ut or beallitas_fajl()
         ideiglenes = ut.with_suffix(".tmp")
         with ideiglenes.open("w", encoding="utf-8") as f:
+            csak_sajat(ideiglenes)
             f.write(json.dumps(asdict(self), ensure_ascii=False, indent=2))
             f.flush()
             os.fsync(f.fileno())
         if ut.exists():
+            csak_sajat(ut)
             ut.replace(ut.with_suffix(".bak"))
         ideiglenes.replace(ut)
 

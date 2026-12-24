@@ -176,7 +176,7 @@ final class ZenekeresSzerver
         $this->fut = true;
         $this->hatter->futtat('zenekeres_szerver', ['cim' => $cim, 'kulcs' => trim($this->v->b['zenekeres_szerver_kulcs']),
             'adat' => $this->kuldendo($allapotok, $nyilvanos)],
-            fn(?array $valasz) => $this->kesz($valasz ?? [], $allapotok, $nyilvanos), fn(string $h) => $this->hibas($h), 'alap', 20);
+            fn(?array $valasz) => $this->kesz($valasz ?? [], $allapotok, $nyilvanos), fn(string $h) => $this->hibas($h), 'zenekeres', 20);
     }
 
     private function kuldendo(array $allapotok, string $nyilvanos): array

@@ -1,4 +1,5 @@
 __lazy_modules__ = [
+    "hashlib",
     "hmac",
     "json",
     "logging",
@@ -21,6 +22,7 @@ __lazy_modules__ = [
     "kozgaz_fm.zenekeres",
 ]
 
+import hashlib
 import hmac
 import json
 import logging
@@ -53,6 +55,8 @@ ESZKOZ_ELETTARTAM = 400 * 24 * 3600
 ELETTARTAM = 12 * 3600
 MAX_MUNKAMENET = 64
 MAX_TOREK = 8192
+MAX_ZAR = 1000
+MAX_TELEFON = 5000
 VALASZ_IDO = 5.0
 MAX_BEMONDAS = 500
 MAX_SABLON = 30
@@ -210,7 +214,10 @@ class Panel:
         self._jelszo = jelszo
         self._kulcs = kulcs
         self.munkamenetek = Munkamenetek(ido)
-        self._zar = Zar(ido)
+        self._ido = ido
+        self._zarak: dict[str, Zar] = {}
+        self._telefonok: dict[str, str] = {}
+        self._telefon_zar = threading.Lock()
         self._belepes_zar = threading.Lock()
         self._fajlok: dict[str, bytes] = {}
 
@@ -268,8 +275,7 @@ class Panel:
     def _publikus(self, nev: str, metodus: str, adat: dict, fejlecek: Mapping[str, str], ip: str) -> Valasz:
         eszkoz = _suti(fejlecek, ESZKOZ_SUTI)
         uj = not _eszkoz_ervenyes(eszkoz)
-        if uj:
-            eszkoz = secrets.token_urlsafe(18)
+        eszkoz = self._telefon("" if uj else eszkoz, fejlecek.get("x-kozgaz-fm-ujj", ""), ip)
         muvelet = getattr(self.muveletek, nev)
         try:
             eredmeny = self.muveletek.vegrehajt(lambda: muvelet(adat, ip, eszkoz))
@@ -278,6 +284,17 @@ class Panel:
         fejlec = {"Set-Cookie": f"{ESZKOZ_SUTI}={eszkoz}; HttpOnly; SameSite=Lax; Path=/; "
                                 f"Max-Age={ESZKOZ_ELETTARTAM}"} if uj else {}
         return _json_valasz(201 if metodus == "POST" else 200, {"data": eredmeny}, fejlec)
+
+    def _telefon(self, eszkoz: str, ujj: str, ip: str) -> str:
+        if not ujj:
+            return eszkoz or secrets.token_urlsafe(18)
+        kulcs = hashlib.sha256(f"{ip}|{ujj}".encode()).hexdigest()
+        with self._telefon_zar:
+            eszkoz = eszkoz or self._telefonok.get(kulcs) or secrets.token_urlsafe(18)
+            self._telefonok.setdefault(kulcs, eszkoz)
+            if len(self._telefonok) > MAX_TELEFON:
+                self._telefonok.pop(next(iter(self._telefonok)))
+        return eszkoz
 
     def _keresztoldal(self, fejlecek: Mapping[str, str]) -> None:
         if fejlecek.get("x-kozgaz-fm") != "1":
@@ -301,11 +318,15 @@ class Panel:
         if not tarolt:
             raise WebHiba(503, "disabled", "A webpanel nincs bekapcsolva.")
         with self._belepes_zar:
+            zar = self._zarak.pop(ip, None) or Zar(self._ido)
+            self._zarak[ip] = zar
+            if len(self._zarak) > MAX_ZAR:
+                self._zarak.pop(next(iter(self._zarak)))
             try:
-                jo = self._zar.probal(jelszo, tarolt)
+                jo = zar.probal(jelszo, tarolt)
             except PinHiba as e:
                 raise WebHiba(429, "too_many_attempts", str(e),
-                              {"Retry-After": str(self._zar.hatralevo_tiltas())}) from None
+                              {"Retry-After": str(zar.hatralevo_tiltas())}) from None
         if not jo:
             self._naploz(f"Webpanel: hibás jelszó ({ip})")
             raise WebHiba(401, "wrong_password", "Hibás jelszó.")

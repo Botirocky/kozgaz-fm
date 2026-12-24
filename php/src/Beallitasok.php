@@ -296,11 +296,14 @@ final class Beallitasok
         if ($f === false) {
             throw new \RuntimeException('A beállításfájl nem írható: ' . $ut);
         }
+        @chmod($ideiglenes, 0600);
         fwrite($f, $json);
         fflush($f);
         fclose($f);
         if (is_file($ut)) {
-            @copy($ut, preg_replace('/\.json$/', '.bak', $ut));
+            $mentes = (string)preg_replace('/\.json$/', '.bak', $ut);
+            @copy($ut, $mentes);
+            @chmod($mentes, 0600);
         }
         rename($ideiglenes, $ut);
     }

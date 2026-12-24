@@ -20,7 +20,6 @@ final class Oldalak
         switch ($ut) {
             case '/keres':
                 header('Content-Type: text/html; charset=utf-8');
-                $this->app->eszkoz();
                 echo $this->statikus('keres.html');
                 return;
             case '/kijelzo':

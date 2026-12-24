@@ -116,6 +116,15 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.25.3
+- Fix: if the program freezes for more than 20 seconds, a bell that is at most a minute late still rings. Older ones are only reported as missed.
+- Fix: if the updater cannot start the new version, the old one keeps running and ringing.
+- Fix: long background jobs (downloads, music sync) no longer hold up announcements, notifications, song requests or the backup computer.
+- Fix: wrong web panel passwords only lock out the device they come from, not everyone.
+- Fix: deleting cookies no longer gives a new daily song request limit on the built-in request page.
+- Fix: only the owner can read the settings file and the Spotify token (Linux), and the log file is limited to 5 MB plus one older file.
+- Web version: a QR code text starting with a hyphen works.
+
 ### 1.25.2
 - Fix: a scheduled fire drill no longer stops the clock when the settings are locked with a PIN. Before, the drill did not end by itself and the bells were skipped until the PIN window was closed.
 - Fix: a malformed link in a song request no longer stops the connection to the request server.

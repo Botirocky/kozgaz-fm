@@ -11,8 +11,14 @@ const hosszSzabaly = (a) => (a.min_mp
   ? `${ido(a.min_mp)} és ${a.max_perc}:00 perc közötti szám kérhető.`
   : `Legfeljebb ${a.max_perc} perces szám kérhető.`);
 
+function ujj() {
+  const n = navigator;
+  return encodeURIComponent([n.userAgent, (n.languages || []).join(","), n.platform, n.hardwareConcurrency, n.maxTouchPoints,
+    screen.width, screen.height, devicePixelRatio].join("|")).slice(0, 1000);
+}
+
 async function keres(metodus, adat) {
-  const opciok = { method: metodus, headers: { "X-Kozgaz-FM": "1" }, credentials: "same-origin", cache: "no-store" };
+  const opciok = { method: metodus, headers: { "X-Kozgaz-FM": "1", "X-Kozgaz-FM-Ujj": ujj() }, credentials: "same-origin", cache: "no-store" };
   if (adat !== undefined) {
     opciok.headers["Content-Type"] = "application/json";
     opciok.body = JSON.stringify(adat);

@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 naplo = logging.getLogger(__name__)
 _vegrehajto = ThreadPoolExecutor(max_workers=4, thread_name_prefix="kozgaz-fm")
+_surgos = ThreadPoolExecutor(max_workers=4, thread_name_prefix="kozgaz-fm-surgos")
 
 
 class _Hid(QObject):
@@ -30,7 +31,7 @@ _hid: _Hid | None = None
 
 
 def futtat(fuggveny: Callable[[], Any], siker: Callable[[Any], None] | None = None,
-           hiba: Callable[[Exception], None] | None = None) -> None:
+           hiba: Callable[[Exception], None] | None = None, vegrehajto: ThreadPoolExecutor = _vegrehajto) -> None:
     global _hid
     if _hid is None:
         _hid = _Hid()
@@ -47,8 +48,14 @@ def futtat(fuggveny: Callable[[], Any], siker: Callable[[Any], None] | None = No
         if siker:
             hid.kesz.emit(siker, eredmeny)
 
-    _vegrehajto.submit(munka)
+    vegrehajto.submit(munka)
+
+
+def surgos(fuggveny: Callable[[], Any], siker: Callable[[Any], None] | None = None,
+           hiba: Callable[[Exception], None] | None = None) -> None:
+    futtat(fuggveny, siker, hiba, _surgos)
 
 
 def leallit() -> None:
-    _vegrehajto.shutdown(wait=False, cancel_futures=True)
+    for vegrehajto in (_vegrehajto, _surgos):
+        vegrehajto.shutdown(wait=False, cancel_futures=True)

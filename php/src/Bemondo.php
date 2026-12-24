@@ -61,7 +61,7 @@ final class Bemondo
             Naplo::ir("HIBA: a bemondás hangfájlja nem készült el: {$hiba}");
             $this->beszel = false;
             $this->kesz && ($this->kesz)();
-        }, 'alap', 90);
+        }, 'bemondas', 90);
         return true;
     }
 

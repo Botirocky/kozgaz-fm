@@ -10,6 +10,7 @@ use DateTimeImmutable;
 final class Vezerlo
 {
     private const ORA_VISSZALEPES_MP = 60.0;
+    private const KESOI_CSENGETES_MP = 60;
 
     public array $b;
     private int $bIdo = 0;
@@ -504,7 +505,14 @@ final class Vezerlo
         if ($elozo === null || $most < $elozo || $most->getTimestamp() - $elozo->getTimestamp() > 20) {
             if ($elozo !== null) {
                 $this->log('Óraugrás vagy alvás után újraszinkronizálás');
-                $this->kimaradtak($elozo, $most);
+                $hatar = max($elozo, $most->modify('-' . self::KESOI_CSENGETES_MP . ' seconds'));
+                $this->kimaradtak($elozo, $hatar);
+                foreach ($this->esemenyek as $e) {
+                    if ($hatar < $e->ido && $e->ido <= $most && ($e->csengo() || $e->tipus === Esemeny::RENDKIVULI)) {
+                        $this->log('Késve pótolt csengetés: ' . $e->ido->format('H:i') . ' ' . $e->leiras());
+                        $this->kezel($e);
+                    }
+                }
             }
             $this->szinkron();
             return;
@@ -1537,7 +1545,7 @@ final class Vezerlo
                 $this->hatter->futtat('ertesites', ['cim' => 'Próbaértesítés', 'uzenet' => 'Ha ezt látod, a Közgáz FM értesítései működnek.', 'szint' => 'info'],
                     function (?array $hibak): void {
                         $hibak ? $this->jelez('Próbaértesítés: ' . implode('; ', $hibak), 'hiba', false) : $this->uzenet('A próbaértesítés elment.', 'info');
-                    });
+                    }, null, 'ertesites');
                 return true;
             case 'naplo':
                 $this->log((string)$a['szoveg']);

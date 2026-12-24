@@ -105,6 +105,8 @@ HANG_MEZOK: dict[str, str] = {f.name: str(f.default) for f in fields(Beallitasok
 
 
 ORA_VISSZALEPES = timedelta(seconds=60)
+KESOI_CSENGETES = timedelta(seconds=60)
+MAX_NAPLO = 5 * 1024 * 1024
 
 
 @dataclass
@@ -275,7 +277,10 @@ class Vezerlo(QObject):
         self.naplo.append(sor)
         naplo.info(szoveg)
         try:
-            with naplo_fajl().open("a", encoding="utf-8") as f:
+            ut = naplo_fajl()
+            if ut.exists() and ut.stat().st_size > MAX_NAPLO:
+                ut.replace(ut.with_name(f"{ut.name}.1"))
+            with ut.open("a", encoding="utf-8") as f:
                 f.write(sor + "\n")
         except OSError:
             pass
@@ -602,7 +607,12 @@ class Vezerlo(QObject):
         if elozo is None or most < elozo or most - elozo > timedelta(seconds=20):
             if elozo is not None:
                 self.log("Óraugrás vagy alvás után újraszinkronizálás")
-                self._kimaradtak(elozo, most)
+                hatar = max(elozo, most - KESOI_CSENGETES)
+                self._kimaradtak(elozo, hatar)
+                for e in self._esemenyek:
+                    if hatar < e.ido <= most and e.tipus in (*CSENGOK, Tipus.RENDKIVULI):
+                        self.log(f"Késve pótolt csengetés: {e.ido:%H:%M} {e.leiras}")
+                        self._kezel(e)
             self._szinkron()
             return
         self._reggeli_onteszt(most)

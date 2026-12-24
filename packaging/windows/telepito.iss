@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.25.2"
+  #define AppVersion "1.25.3"
 #endif
 #define AppName "Közgáz FM"
 #define AppExe "KozgazFM.exe"

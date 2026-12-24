@@ -50,3 +50,27 @@ jobs:
       - name: Szintaxis
         run: find php -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - run: php php/tests/futtat.php
+
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: zenekeres-worker
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Helyi adatbázis és kulcs
+        run: |
+          echo "KFM_GEP_KULCS=helyi-proba-kulcs-0123456789abcdef" > .dev.vars
+          npx wrangler d1 execute kozgazfm-zenekeres --local --file schema.sql
+      - name: Worker-tesztek
+        run: |
+          npx wrangler dev --local --port 8787 > wrangler.log 2>&1 &
+          curl -s -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/ || { cat wrangler.log; exit 1; }
+          npm test

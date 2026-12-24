@@ -228,7 +228,7 @@ class Tartalek(QObject):
             return
         self._fut = True
         cim, kulcs = self.b.tartalek_cim, self.b.tartalek_kulcs
-        hatter.futtat(lambda: _probal(cim, "eletjel", kulcs), self._jel_jott, lambda e: self._jel_hiba(str(e)))
+        hatter.surgos(lambda: _probal(cim, "eletjel", kulcs), self._jel_jott, lambda e: self._jel_hiba(str(e)))
 
     def _jel_jott(self, eredmeny: tuple[dict | None, str]) -> None:
         adat, hiba = eredmeny
@@ -258,7 +258,7 @@ class Tartalek(QObject):
             return
         self._utolso_szinkron = datetime.now()
         cim, kulcs = self.b.tartalek_cim, self.b.tartalek_kulcs
-        hatter.futtat(lambda: lekeres(cim, "beallitasok", kulcs), self._szinkron_jott,
+        hatter.surgos(lambda: lekeres(cim, "beallitasok", kulcs), self._szinkron_jott,
                       lambda e: setattr(self.allapot, "hiba", f"Szinkron: {e}"))
 
     def _szinkron_jott(self, adat: dict) -> None:

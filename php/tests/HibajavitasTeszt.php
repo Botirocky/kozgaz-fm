@@ -156,3 +156,69 @@ function teszt_ora_visszaallitasakor_nem_csenget_ketszer(): void
     hivas($v, 'utemezo', $nagy);
     egyezik($nagy, rejtett($v, 'utolso'));
 }
+
+function teszt_fagyas_utan_a_friss_csengo_megszolal_a_regi_nem(): void
+{
+    foreach ([25 => 1, 59 => 1, 90 => 0] as $keses => $vart) {
+        $v = hiba_vezerlo();
+        $t = new DateTimeImmutable('2026-10-19 08:00:00');
+        rejtett($v, 'riasztas', true);
+        rejtett($v, 'nap', '2026-10-19');
+        rejtett($v, 'esemenyek', [new Esemeny($t, Esemeny::BECSENGO, 1)]);
+        rejtett($v, 'utolso', $t->modify('-5 seconds'));
+        $szamol = static fn() => count(array_filter(KozgazFM\Naplo::utolso(2000), static fn($s) => str_contains($s, 'Kihagyva riasztás miatt')));
+        $elotte = $szamol();
+        hivas($v, 'utemezo', $t->modify("+{$keses} seconds"));
+        egyezik($vart, $szamol() - $elotte, "{$keses} mp");
+    }
+}
+
+function teszt_suti_torlese_utan_ugyanaz_a_telefon_marad(): void
+{
+    $app = (new ReflectionClass(KozgazFM\Web\Alkalmazas::class))->newInstanceWithoutConstructor();
+    $telefon = static function (string $ip, string $ujj, string $suti = '') use ($app): string {
+        $app->ip = $ip;
+        $_SERVER['HTTP_X_KOZGAZ_FM_UJJ'] = $ujj;
+        $_COOKIE = $suti !== '' ? ['kfm_eszkoz' => $suti] : [];
+        return @$app->eszkoz();
+    };
+    $elso = $telefon('10.0.0.7', 'iphone');
+    egyezik($elso, $telefon('10.0.0.7', 'iphone'));
+    egyezik($elso, $telefon('10.0.0.7', 'iphone', $elso));
+    igaz($telefon('10.0.0.8', 'iphone') !== $elso);
+    igaz($telefon('10.0.0.7', 'android') !== $elso);
+    egyezik(str_repeat('m', 24), $telefon('10.0.0.7', 'iphone', str_repeat('m', 24)));
+    igaz($telefon('10.0.0.7', '') !== $telefon('10.0.0.7', ''));
+    unset($_SERVER['HTTP_X_KOZGAZ_FM_UJJ']);
+    $_COOKIE = [];
+}
+
+function teszt_qr_a_kotojeles_szoveget_nem_kapcsolonak_veszi(): void
+{
+    if (trim((string)shell_exec('command -v qrencode')) === '') {
+        throw new TesztKihagyva('nincs qrencode');
+    }
+    igaz(count(KozgazFM\Qr::matrix('-V')) >= 21, 'a kötőjeles szövegből nem lett QR-kód');
+    egyezik(count(KozgazFM\Qr::matrix('aV')), count(KozgazFM\Qr::matrix('-V')));
+}
+
+function teszt_a_beallitasfajlt_csak_a_tulajdonos_olvashatja(): void
+{
+    $ut = Utvonalak::adat() . '/jog.json';
+    Beallitasok::ment(Beallitasok::alapertelmezett(), $ut);
+    chmod($ut, 0644);
+    Beallitasok::ment(Beallitasok::alapertelmezett(), $ut);
+    clearstatcache();
+    foreach ([$ut, Utvonalak::adat() . '/jog.bak'] as $fajl) {
+        egyezik(0, fileperms($fajl) & 0077, $fajl);
+        unlink($fajl);
+    }
+}
+
+function teszt_hosszu_hattermunka_nem_tartja_fel_a_surgoset(): void
+{
+    foreach (['Bemondo', 'Ertesito', 'Tartalek', 'ZenekeresSzerver'] as $osztaly) {
+        $kod = (string)file_get_contents(dirname(__DIR__) . "/src/{$osztaly}.php");
+        igaz(!str_contains($kod, "'alap', "), "{$osztaly}: a közös háttérsort használja");
+    }
+}

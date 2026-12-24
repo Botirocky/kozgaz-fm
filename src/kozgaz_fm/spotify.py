@@ -13,6 +13,7 @@ __lazy_modules__ = [
     "webbrowser",
     "http.server",
     "pathlib",
+    "kozgaz_fm.utvonalak",
 ]
 
 import base64
@@ -29,6 +30,8 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
+from kozgaz_fm.utvonalak import csak_sajat
 
 PORT = 8898
 ATIRANYITAS = f"http://127.0.0.1:{PORT}/callback"
@@ -133,6 +136,8 @@ class Spotify:
         uj["lejar"] = time.time() + int(uj.get("expires_in", 3600)) - 60
         uj.setdefault("refresh_token", self._token.get("refresh_token"))
         self._token = uj
+        self.token_ut.touch(mode=0o600)
+        csak_sajat(self.token_ut)
         self.token_ut.write_text(json.dumps(uj), encoding="utf-8")
 
     def _hozzaferes(self) -> str:

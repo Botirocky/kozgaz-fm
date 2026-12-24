@@ -130,7 +130,7 @@ final class Ertesito
             foreach ($hibak ?? [] as $h) {
                 ($this->naplo)("Értesítés nem ment el – {$h}");
             }
-        }, fn(string $h) => ($this->naplo)("Értesítés nem ment el – váratlan hiba: {$h}"));
+        }, fn(string $h) => ($this->naplo)("Értesítés nem ment el – váratlan hiba: {$h}"), 'ertesites');
         return true;
     }
 

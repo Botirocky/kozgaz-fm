@@ -1,8 +1,14 @@
-__lazy_modules__ = ["os", "sys", "pathlib"]
+__lazy_modules__ = ["contextlib", "os", "sys", "pathlib"]
 
+import contextlib
 import os
 import sys
 from pathlib import Path
+
+
+def csak_sajat(ut: Path) -> None:
+    with contextlib.suppress(OSError):
+        ut.chmod(0o600)
 
 
 def _alap(windows_valtozo: str, xdg_valtozo: str, xdg_alap: str) -> Path:

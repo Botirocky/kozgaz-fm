@@ -157,7 +157,7 @@ def kikuld(b, cim: str, uzenet: str, szint: str) -> list[str]:
 
 class Ertesito:
     def __init__(self, beallitasok: Callable[[], Any], naplo_fv: Callable[[str], None] | None = None,
-                 futtato: Callable = hatter.futtat) -> None:
+                 futtato: Callable = hatter.surgos) -> None:
         self._b = beallitasok
         self._naplo = naplo_fv or (lambda _s: None)
         self._futtato = futtato
