@@ -3,7 +3,7 @@ __lazy_modules__ = ["wave", "PySide6.QtCore", "PySide6.QtMultimedia", "kozgaz_fm
 import wave
 
 import pytest
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QMetaObject
 from PySide6.QtMultimedia import QMediaPlayer
 
 from kozgaz_fm import bemondo
@@ -186,3 +186,24 @@ def test_espeak_hiba_utan_rendszer_felolvaso(tmp_path, monkeypatch):
     kimondott = []
     monkeypatch.setattr(b, "_kimond", lambda sz: kimondott.append(sz) or True)
     assert b.mond("Figyelem!") and kimondott == ["Figyelem!"]
+
+
+def test_hangero_es_eszkoz_allitas_nem_tartja_fogva_a_gilt(monkeypatch):
+    from kozgaz_fm import kimenetek
+
+    hivasok = []
+
+    class Figyelo:
+        @staticmethod
+        def invokeMethod(kimenet, muvelet, *adat):
+            hivasok.append(muvelet)
+            siker = QMetaObject.invokeMethod(kimenet, muvelet, *adat)
+            assert siker is not False
+            return siker
+
+    t = TobbLejatszo(zonak=[ZonaKimenet("A")])
+    monkeypatch.setattr(kimenetek, "QMetaObject", Figyelo)
+    t.setVolume(0.25)
+    t.zonak([ZonaKimenet("B")])
+    assert hivasok[:2] == ["setVolume", "setDevice"] and hivasok.count("setDevice") == 1
+    assert round(t._tagok[0][1].volume(), 3) == 0.25

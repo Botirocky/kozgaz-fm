@@ -1,4 +1,4 @@
-__version__ = "1.25.3"
+__version__ = "1.25.4"
 APP_NEV = "Közgáz FM"
 APP_ID = "kozgaz-fm"
 KESZITO = "Botirocky és a Közgáz FM csapata"

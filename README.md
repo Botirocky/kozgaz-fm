@@ -116,6 +116,9 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.25.4
+- Fix: the program could freeze for good, without any bells, if the volume changed at the moment a playback was closing. It happened mostly on computers with no working sound device.
+
 ### 1.25.3
 - Fix: if the program freezes for more than 20 seconds, a bell that is at most a minute late still rings. Older ones are only reported as missed.
 - Fix: if the updater cannot start the new version, the old one keeps running and ringing.

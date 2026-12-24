@@ -3,7 +3,7 @@ __lazy_modules__ = ["dataclasses", "pathlib", "PySide6.QtCore", "PySide6.QtMulti
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtCore import Q_ARG, QMetaObject, QObject, Qt, QUrl, Signal
 from PySide6.QtMultimedia import QAudioDevice, QAudioOutput, QMediaDevices, QMediaPlayer
 
 CELOK = ("csengo", "zene", "bemondas")
@@ -28,6 +28,10 @@ def kimeneti_eszkoz(azonosito: str) -> QAudioDevice:
         if azonosito and eszkoz_azonosito(eszkoz) == azonosito:
             return eszkoz
     return QMediaDevices.defaultAudioOutput()
+
+
+def gil_nelkul(kimenet: QAudioOutput, muvelet: str, tipus: str, ertek: float | QAudioDevice) -> None:
+    QMetaObject.invokeMethod(kimenet, muvelet, Qt.ConnectionType.DirectConnection, Q_ARG(tipus, ertek))
 
 
 def cel_indexek(zonak: list[ZonaKimenet] | tuple[ZonaKimenet, ...], cel: str) -> list[int]:
@@ -74,7 +78,7 @@ class TobbLejatszo(QObject):
             self._tagok = [(lejatszo, kimenet, z) for (lejatszo, kimenet, _r), z in zip(self._tagok, lista,
                                                                                       strict=True)]
             for _l, kimenet, z in self._tagok:
-                kimenet.setDevice(kimeneti_eszkoz(z.eszkoz))
+                gil_nelkul(kimenet, "setDevice", "QAudioDevice", kimeneti_eszkoz(z.eszkoz))
             self._hangero_alkalmaz()
             self.aktiv(self._cel)
             return
@@ -178,7 +182,7 @@ class TobbLejatszo(QObject):
     def _hangero_alkalmaz(self) -> None:
         for _l, kimenet, z in self._tagok:
             szorzo = 1.0 if self._teljes else z.szorzo
-            kimenet.setVolume(max(0.0, min(1.0, self._hangero * szorzo)))
+            gil_nelkul(kimenet, "setVolume", "float", max(0.0, min(1.0, self._hangero * szorzo)))
 
     def setDevice(self, _eszkoz: QAudioDevice) -> None:
         pass

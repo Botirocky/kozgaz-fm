@@ -67,7 +67,7 @@ jobs:
       - run: npm ci
       - name: Helyi adatbázis és kulcs
         run: |
-          echo "KFM_GEP_KULCS=helyi-proba-kulcs-0123456789abcdef" > .dev.vars
+          printf 'KFM_GEP_KULCS=helyi-proba-kulcs-0123456789abcdef\nKFM_ORSZAGOK=*\n' > .dev.vars
           npx wrangler d1 execute kozgazfm-zenekeres --local --file schema.sql
       - name: Worker-tesztek
         run: |
