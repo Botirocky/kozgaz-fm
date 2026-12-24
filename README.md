@@ -116,6 +116,15 @@ User guide (Hungarian): [src/kozgaz_fm/sugo.md](src/kozgaz_fm/sugo.md) (also on 
 <details>
 <summary>What's new, by version</summary>
 
+### 1.25.2
+- Fix: a scheduled fire drill no longer stops the clock when the settings are locked with a PIN. Before, the drill did not end by itself and the bells were skipped until the PIN window was closed.
+- Fix: a malformed link in a song request no longer stops the connection to the request server.
+- Fix: a playback error no longer deletes your own music file; only files downloaded by the app are removed.
+- Fix: music that was still loading when it was stopped (bell, alarm, stop button) no longer starts during the lesson.
+- Fix: if a bell sound file is damaged, the built-in sound plays instead and the app reports the problem. The same damaged file played twice in a row no longer blocks the bells.
+- Fix: music stopped by hand stays off for the rest of that break when a setting is saved.
+- Fix: a downloaded song starts even if an earlier one left the queue meanwhile; stopping an announcement keeps the waiting bell; setting the clock back by up to a minute does not ring twice; an invalid time in the settings no longer silences the whole day.
+
 ### 1.25.1
 - The *Maintenance* and *Overloaded* buttons are in the web (PHP) version too: *Settings → Song requests*, they take effect at once without pressing Save.
 

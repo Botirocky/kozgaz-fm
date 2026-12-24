@@ -11,6 +11,7 @@ final class CsengoLejatszo
     private bool $keszJelzes = false;
     private ?array $fuggoZonak = null;
     public ?\Closure $kesz = null;
+    public ?\Closure $hibas = null;
 
     public function __construct(string $szerep)
     {
@@ -75,6 +76,9 @@ final class CsengoLejatszo
         foreach ($this->csoport->esemenyek() as $e) {
             if ($e[0] === 'hiba') {
                 Naplo::ir('Csengőhang-hiba: ' . ($e[1] ?? ''));
+                if ($this->aktiv && $this->hibas) {
+                    ($this->hibas)();
+                }
             }
             $this->vege();
         }

@@ -56,8 +56,9 @@ class Spotify:
         self.token_ut = token_ut
         self._zar = threading.Lock()
         self._token: dict = {}
-        with contextlib.suppress(FileNotFoundError, json.JSONDecodeError):
-            self._token = json.loads(token_ut.read_text(encoding="utf-8"))
+        with contextlib.suppress(FileNotFoundError, ValueError):
+            adat = json.loads(token_ut.read_text(encoding="utf-8"))
+            self._token = adat if isinstance(adat, dict) else {}
 
     @property
     def bejelentkezve(self) -> bool:

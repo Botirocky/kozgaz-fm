@@ -1,7 +1,8 @@
-__lazy_modules__ = ["json", "urllib.error", "urllib.parse", "urllib.request", "datetime", "PySide6.QtCore",
+__lazy_modules__ = ["json", "logging", "urllib.error", "urllib.parse", "urllib.request", "datetime", "PySide6.QtCore",
                     "kozgaz_fm", "kozgaz_fm.hatter", "kozgaz_fm.zenekeres"]
 
 import json
+import logging
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,6 +16,8 @@ from kozgaz_fm.zenekeres import KeresHiba, Szavazatok, zenekeres_nyitva
 
 if TYPE_CHECKING:
     from kozgaz_fm.vezerlo import Vezerlo
+
+naplo = logging.getLogger(__name__)
 
 KOR_MP = 4
 HIBA_KOR_MP = 20
@@ -209,7 +212,10 @@ class ZenekeresSzerver(QObject):
             return
         try:
             self.v.zenekeres_uj(szoveg, nev, eszkoz, ip or "szerver", azon=azon)
-        except KeresHiba as e:
+        except Exception as e:
+            if not isinstance(e, KeresHiba):
+                naplo.exception("Feldolgozhatatlan zenekérés: %r", szoveg[:150])
+                e = KeresHiba("error", "Ezt a kérést nem sikerült feldolgozni.")
             self._kozvetlen[azon] = {"azon": azon, "szoveg": szoveg[:150], "cim": "", "allapot": "elutasitva",
                                      "allapot_nev": "Elutasítva", "ok": str(e),
                                      "ido": datetime.now().strftime("%H:%M")}

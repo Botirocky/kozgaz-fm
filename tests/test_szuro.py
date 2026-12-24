@@ -94,7 +94,7 @@ def test_korhatarosat_kiveszi_es_tovabblep(monkeypatch):
     z.szamok = [Szam("a", yt="1"), Szam("b", yt="2"), Szam("c", yt="3")]
     z.index = 1
     z._szol = True
-    z._varakozo = ("2", z._generacio, 1)
+    z._varakozo = (z.szamok[1], z._generacio)
     jatszott = []
     monkeypatch.setattr(z, "_jatszd", jatszott.append)
     z._letoltes_hiba(z.szamok[1], youtube.Korhataros("b"))

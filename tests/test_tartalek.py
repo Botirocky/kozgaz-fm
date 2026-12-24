@@ -126,7 +126,7 @@ class AlVezerlo:
         self._kihagyott = None
         self.csengetesek: list[str] = []
         self.naplo: list[str] = []
-        self.zene = type("Zene", (), {"szol": False})()
+        self.zene = type("Zene", (), {"szol": False, "megallit": lambda self, *_a, **_k: None})()
         self.frissult = type("Jel", (), {"emit": staticmethod(lambda: None)})()
 
     def log(self, szoveg: str) -> None:

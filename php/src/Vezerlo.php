@@ -9,6 +9,8 @@ use DateTimeImmutable;
 
 final class Vezerlo
 {
+    private const ORA_VISSZALEPES_MP = 60.0;
+
     public array $b;
     private int $bIdo = 0;
     public Hatter $hatter;
@@ -28,6 +30,8 @@ final class Vezerlo
     private bool $autoRiado = false;
     private bool $autoZene = false;
     private array $sor = [];
+    private ?array $szolo = null;
+    private string $leallitottSzunet = '';
     public ?array $musorBlokk = null;
     private bool $musorKezi = false;
     private ?Esemeny $kihagyott = null;
@@ -81,6 +85,7 @@ final class Vezerlo
     private function kotesek(): void
     {
         $this->csengo->kesz = fn() => $this->kovetkezoFeladat();
+        $this->csengo->hibas = fn() => $this->csengoHiba();
         $this->bemondo->kesz = fn() => $this->kovetkezoFeladat();
         $this->bemondo->hangfajlKesz = function (string $ut): void {
             if (!$this->csengo->lejatszas($ut, $this->b['csengo_hangero'], false, 'bemondas')) {
@@ -424,8 +429,8 @@ final class Vezerlo
     {
         $nap = $most->format('Y-m-d');
         if ($this->nap !== $nap) {
-            $this->nap = $nap;
             $this->esemenyek = Orarend::napiEsemenyek($this->b, $most);
+            $this->nap = $nap;
         }
     }
 
@@ -490,6 +495,10 @@ final class Vezerlo
     private function utemezo(DateTimeImmutable $most): void
     {
         $elozo = $this->utolso;
+        $vissza = $elozo !== null ? (float)$elozo->format('U.u') - (float)$most->format('U.u') : 0.0;
+        if ($vissza > 0 && $vissza <= self::ORA_VISSZALEPES_MP) {
+            return;
+        }
         $this->frissitNap($most);
         $this->utolso = $most;
         if ($elozo === null || $most < $elozo || $most->getTimestamp() - $elozo->getTimestamp() > 20) {
@@ -533,6 +542,12 @@ final class Vezerlo
         $this->ertesito->kuld('kimaradt', 'Kimaradt csengetés', $szoveg, 'hiba');
     }
 
+    private function szunetJel(DateTimeImmutable $most): string
+    {
+        $szunet = Orarend::zeneSzunet($this->b, $most);
+        return $szunet !== null ? $most->format('Y-m-d') . '#' . $szunet : '';
+    }
+
     private function szinkron(): void
     {
         $most = new DateTimeImmutable();
@@ -540,18 +555,18 @@ final class Vezerlo
             return;
         }
         if ($this->tartalek->passziv()) {
-            if ($this->autoZene && $this->zene->szol()) {
+            if ($this->autoZene) {
                 $this->zene->megallit();
             }
             $this->autoZene = false;
             return;
         }
         $ablak = Orarend::zeneAblakban($this->b, $most);
-        if ($ablak && !$this->zene->szol()) {
+        if ($ablak && !$this->zene->szol() && $this->leallitottSzunet !== $this->szunetJel($most)) {
             $this->autoZene = true;
             $this->zene->forrasBeallitas($this->jelenlegiForras($most));
             $this->zene->indit();
-        } elseif (!$ablak && $this->autoZene && $this->zene->szol()) {
+        } elseif (!$ablak && $this->autoZene) {
             $this->autoZene = false;
             $this->zene->megallit();
         }
@@ -583,16 +598,14 @@ final class Vezerlo
             case Esemeny::CSEND:
             case Esemeny::CSEND_VEGE:
                 $this->log('Csendes időszak ' . ($e->tipus === Esemeny::CSEND ? 'kezdődik' : 'véget ért') . ': ' . ($e->rendkivuli['nev'] ?? ''));
-                if ($e->tipus === Esemeny::CSEND && $this->zene->szol()) {
+                if ($e->tipus === Esemeny::CSEND) {
                     $this->zeneLeallit();
                 }
                 break;
             case Esemeny::RENDKIVULI:
                 if ($e->rendkivuli) {
-                    if ($this->zene->szol()) {
-                        $this->autoZene = false;
-                        $this->zene->megallit(false, true, true);
-                    }
+                    $this->autoZene = false;
+                    $this->zene->megallit(false, true, true);
                     $this->csengetes($e->rendkivuli['hang'], $e->leiras(), null, $e->ido, 'rendkivuli');
                 }
                 break;
@@ -609,8 +622,10 @@ final class Vezerlo
                 $this->zene->indit();
                 break;
             case Esemeny::ZENE_LEALL:
-                if ($this->zene->szol() && $this->autoZene) {
-                    $this->log('Szünetzene leáll');
+                if ($this->autoZene) {
+                    if ($this->zene->szol()) {
+                        $this->log('Szünetzene leáll');
+                    }
                     $this->zene->megallit();
                 }
                 $this->autoZene = false;
@@ -622,10 +637,8 @@ final class Vezerlo
                 break;
             case Esemeny::JELZO:
             case Esemeny::BECSENGO:
-                if ($this->zene->szol()) {
-                    $this->autoZene = false;
-                    $this->zene->megallit(false, true, true);
-                }
+                $this->autoZene = false;
+                $this->zene->megallit(false, true, true);
                 $hang = $e->tipus === Esemeny::JELZO ? $this->b['hang_jelzo'] : $this->b['hang_becsengo'];
                 $this->csengetes($hang, $e->leiras(), $e->hangero, $e->ido, $e->nev());
                 break;
@@ -685,7 +698,7 @@ final class Vezerlo
 
     public function bemondasLeallit(): void
     {
-        $this->sor = array_values(array_filter($this->sor, fn($f) => $f['tipus'] === 'hang' && $f['ertek'] !== $this->b['hang_gong']));
+        $this->sor = array_values(array_filter($this->sor, static fn($f) => $f['cel'] !== 'bemondas'));
         if ($this->bemondo->beszel()) {
             $this->bemondo->megallit();
         } elseif ($this->csengo->szol() && !$this->riasztas) {
@@ -693,11 +706,28 @@ final class Vezerlo
         }
     }
 
+    private function csengoHiba(): void
+    {
+        $f = $this->szolo;
+        $this->szolo = null;
+        if ($f === null) {
+            return;
+        }
+        if ($f['tartalek'] !== '' && $f['tartalek'] !== $f['ertek']) {
+            $this->jelez('A beállított csengőhang nem játszható le, a beépített hang szól helyette.', 'hiba');
+            array_unshift($this->sor, ['ertek' => $f['tartalek'], 'tartalek' => ''] + $f);
+        } elseif ($f['tipus'] === 'szoveg') {
+            $this->jelez('A felolvasott bemondás hangja nem játszható le.', 'hiba');
+        } else {
+            $this->jelez("A hangfájl nem játszható le: {$f['ertek']}", 'hiba');
+        }
+    }
+
     private function kovetkezoFeladat(): void
     {
         $this->proba->megallit();
         while ($this->sor) {
-            $f = array_shift($this->sor);
+            $f = $this->szolo = array_shift($this->sor);
             $this->zene->halkit(true);
             if ($f['tipus'] === 'szoveg') {
                 if (Bemondo::elerheto() && $this->bemondo->mond($f['ertek'])) {
@@ -712,6 +742,7 @@ final class Vezerlo
             }
             if ($f['tartalek'] !== '' && $f['tartalek'] !== $f['ertek']) {
                 $this->jelez('A beállított csengőhang nem található, a beépített hang szól helyette.', 'hiba');
+                $this->szolo = ['ertek' => $f['tartalek'], 'tartalek' => ''] + $f;
                 if ($this->csengo->lejatszas($f['tartalek'], $hangero, $f['ismetles'], $f['cel'])) {
                     return;
                 }
@@ -758,11 +789,13 @@ final class Vezerlo
     public function zeneIndit(): void
     {
         $this->autoZene = false;
+        $this->leallitottSzunet = '';
         $this->zene->indit();
     }
 
     public function zeneLeallit(): void
     {
+        $this->leallitottSzunet = $this->szunetJel(new DateTimeImmutable());
         $this->autoZene = false;
         $this->zene->megallit();
     }
@@ -780,6 +813,9 @@ final class Vezerlo
     public function maKapcsolo(string $mezo, bool $be): void
     {
         $this->b[$mezo] = $be ? date('Y-m-d') : '';
+        if ($mezo === 'ma_nincs_zene') {
+            $this->leallitottSzunet = '';
+        }
         $this->mentes();
         if ($mezo === 'ma_nincs_zene' && $be && $this->autoZene) {
             $this->zeneLeallit();
@@ -1178,9 +1214,7 @@ final class Vezerlo
             'hang' => 'beepitett:csengo', 'riado_perc' => 3, 'csengo_hangero' => $hangero, 'aktiv' => true];
         $this->b['rendkivuli'][] = $r;
         $this->log("Csendes időszak kezdődik: {$nev} ({$r['tol']}–{$r['ig']})");
-        if ($this->zene->szol()) {
-            $this->zeneLeallit();
-        }
+        $this->zeneLeallit();
         $this->mentes();
         return $r;
     }

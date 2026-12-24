@@ -100,9 +100,13 @@ def youtube_cel(szoveg: str) -> str:
     if "://" not in szoveg and not szoveg.lower().startswith(tuple(YOUTUBE_GAZDAK)):
         return f"ytsearch1:{szoveg}"
     cim = szoveg if "://" in szoveg else f"https://{szoveg}"
-    reszek = urlsplit(cim)
+    hibas = KeresHiba("bad_link", "Csak YouTube-link vagy a szám címe adható meg.")
+    try:
+        reszek = urlsplit(cim)
+    except ValueError:
+        raise hibas from None
     if reszek.scheme not in ("http", "https") or (reszek.hostname or "").lower() not in YOUTUBE_GAZDAK:
-        raise KeresHiba("bad_link", "Csak YouTube-link vagy a szám címe adható meg.")
+        raise hibas
     if reszek.path.lower().startswith("/shorts"):
         raise KeresHiba("bad_link", "Rövid videó (Shorts) nem kérhető, csak zene.")
     return cim

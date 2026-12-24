@@ -575,7 +575,7 @@ final class ZeneLejatszo
                 $this->forrastIndit($meglevo);
             } else {
                 $this->fo->allj();
-                $this->varakozo = [$szam->yt, $this->generacio, $this->index];
+                $this->varakozo = [$szam, $this->generacio];
                 $this->letolt($szam);
             }
         }
@@ -612,6 +612,11 @@ final class ZeneLejatszo
     public function ytMappa(): string
     {
         return Utvonalak::mappa('gyorsitotar/' . ($this->gyorsitotar ? 'youtube' : 'youtube-ideiglenes'));
+    }
+
+    private function letoltott(string $ut): bool
+    {
+        return in_array(dirname($ut), [Utvonalak::mappa('gyorsitotar/youtube'), Utvonalak::mappa('gyorsitotar/youtube-ideiglenes')], true);
     }
 
     private function ideiglenesTakaritas(string $megtart): void
@@ -657,12 +662,12 @@ final class ZeneLejatszo
 
     private function varRa(Szam $szam): bool
     {
-        if ($this->varakozo === null || $this->varakozo[0] !== $szam->yt) {
+        if ($this->varakozo === null || $this->varakozo[0]->yt !== $szam->yt) {
             return false;
         }
-        [, $generacio, $index] = $this->varakozo;
+        [$vart, $generacio] = $this->varakozo;
         $this->varakozo = null;
-        return $generacio === $this->generacio && $index === $this->index && $this->szol;
+        return $generacio === $this->generacio && ($this->szamok[$this->index] ?? null) === $vart && $this->szol;
     }
 
     private function letoltve(Szam $szam, string $ut): void
@@ -766,6 +771,7 @@ final class ZeneLejatszo
 
     public function megallit(bool $elhalkitas = true, bool $kovetkezore = true, bool $gyors = false): void
     {
+        $this->inditBetoltesUtan = false;
         if (!$this->szol) {
             return;
         }
@@ -1061,7 +1067,9 @@ final class ZeneLejatszo
         }
         $hibas = $this->szamok[$this->index];
         if ($hibas->yt !== '' && $hibas->helyi) {
-            @unlink($hibas->helyi);
+            if ($this->letoltott($hibas->helyi)) {
+                @unlink($hibas->helyi);
+            }
             $hibas->helyi = null;
         }
         $this->kesleltetettLepes = microtime(true) + 0.8;

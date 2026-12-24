@@ -641,8 +641,12 @@ class FoAblak(QMainWindow):
     def _riasztas(self, be: bool) -> None:
         if be:
             self.elohoz()
-            self._lapozas(next(i for i, o in enumerate(OLDALAK) if o[2] is RiasztasOldal))
             self.ertesites.mutat("RIASZTÁS folyamatban – a Riasztás oldalon állítható le.", "hiba")
+            QTimer.singleShot(0, self._riasztas_oldalra)
+
+    def _riasztas_oldalra(self) -> None:
+        if self.v.riasztas and not isinstance(QApplication.activeModalWidget(), FeloldoAblak):
+            self._lapozas(next(i for i, o in enumerate(OLDALAK) if o[2] is RiasztasOldal))
 
     def _kijelzo_nyit(self, kepernyo: int = -1) -> None:
         if self.kijelzo is None:

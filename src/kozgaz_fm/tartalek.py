@@ -24,7 +24,7 @@ from datetime import datetime
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from kozgaz_fm import __version__, hatter
-from kozgaz_fm.beallitasok import Beallitasok, _ertek
+from kozgaz_fm.beallitasok import Beallitasok, _ertek, idok_javit
 
 FEJLEC = "X-Kozgaz-FM-Kulcs"
 ELETJEL_MS = 5000
@@ -95,6 +95,7 @@ def szinkron_alkalmaz(b: Beallitasok, adat: dict) -> list[str]:
     valtozott = [m for m, e in ujak.items() if e != getattr(b, m)]
     for mezo in valtozott:
         setattr(b, mezo, ujak[mezo])
+    idok_javit(b)
     return valtozott
 
 

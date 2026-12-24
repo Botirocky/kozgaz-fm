@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from kozgaz_fm import APP_NEV, KESZITO, __version__, rendszer
-from kozgaz_fm.beallitasok import Beallitasok, _ebbol
+from kozgaz_fm.beallitasok import Beallitasok, _ebbol, idok_javit
 from kozgaz_fm.ertesites import ESEMENYEK, SMTP_MODOK, ErtesitesHiba, ntfy_cel
 from kozgaz_fm.hang import eszkoz_azonosito
 from kozgaz_fm.tartalek import SZEREPEK, TartalekHiba, cim_normalizal, uj_kulcs
@@ -616,6 +616,9 @@ class BeallitasOldal(Oldal):
         try:
             with open(ut, encoding="utf-8") as f:
                 uj = _ebbol(Beallitasok, json.load(f))
+            hibak = idok_javit(uj)
+            if hibak:
+                raise ValueError("hibás időpont – " + "; ".join(hibak[:5]))
         except (OSError, ValueError, TypeError) as e:
             QMessageBox.warning(self, "Importálás", f"A fájl nem olvasható be: {e}")
             return

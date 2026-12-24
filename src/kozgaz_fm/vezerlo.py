@@ -39,7 +39,7 @@ import logging
 import secrets
 import shutil
 from collections import deque
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -74,7 +74,6 @@ from kozgaz_fm.orarend import (
     napi_esemenyek,
     napi_rend,
     szunet_nev,
-    zene_ablakban,
     zene_szunet,
 )
 from kozgaz_fm.spotify import Spotify
@@ -103,6 +102,9 @@ from kozgaz_fm.zenekeres_szerver import ZenekeresSzerver
 naplo = logging.getLogger(__name__)
 
 HANG_MEZOK: dict[str, str] = {f.name: str(f.default) for f in fields(Beallitasok) if f.name.startswith("hang_")}
+
+
+ORA_VISSZALEPES = timedelta(seconds=60)
 
 
 @dataclass
@@ -158,9 +160,12 @@ class Vezerlo(QObject):
         self._utolso: datetime | None = None
         self._kert_nap: date | None = None
         self._auto_zene = False
+        self._leallitott_szunet: tuple[date, int] | None = None
         self._auto_riado = False
+        self._szolo: _Feladat | None = None
         self._sor: deque[_Feladat] = deque()
         self.csengo.kesz.connect(self._kovetkezo_feladat)
+        self.csengo.hibas.connect(self._csengo_hiba)
         self.bemondo.kesz.connect(self._kovetkezo_feladat)
         self.bemondo.hangfajl_kesz.connect(self._bemondas_hangfajl)
         self.zene.hiba.connect(self._zenehiba)
@@ -583,12 +588,14 @@ class Vezerlo(QObject):
 
     def _frissit_nap(self, most: datetime) -> None:
         if self._nap != most.date():
+            self._esemenyek = napi_esemenyek(self.b, most.date())
             self._nap = most.date()
-            self._esemenyek = napi_esemenyek(self.b, self._nap)
 
     def _tick(self) -> None:
         most = datetime.now()
         elozo = self._utolso
+        if elozo is not None and timedelta() < elozo - most <= ORA_VISSZALEPES:
+            return
         self._frissit_nap(most)
         self._utolso = most
         self._ejjeli_kert_torles(most.date())
@@ -642,17 +649,18 @@ class Vezerlo(QObject):
         if self.riasztas:
             return
         if self.tartalek.passziv:
-            if self._auto_zene and self.zene.szol:
+            if self._auto_zene:
                 self.zene.megallit()
             self._auto_zene = False
             self.frissult.emit()
             return
-        ablak = zene_ablakban(self.b, most)
-        if ablak and not self.zene.szol:
+        szunet = zene_szunet(self.b, most)
+        ablak = szunet is not None
+        if ablak and not self.zene.szol and self._leallitott_szunet != (most.date(), szunet):
             self._auto_zene = True
             self.zene.forras_beallitas(self.jelenlegi_forras(most))
             self.zene.indit()
-        elif not ablak and self._auto_zene and self.zene.szol:
+        elif not ablak and self._auto_zene:
             self._auto_zene = False
             self.zene.megallit()
         self.frissult.emit()
@@ -675,12 +683,11 @@ class Vezerlo(QObject):
         elif e.tipus in (Tipus.CSEND, Tipus.CSEND_VEGE):
             self.log(f"Csendes időszak {'kezdődik' if e.tipus is Tipus.CSEND else 'véget ért'}: "
                      f"{e.rendkivuli.nev if e.rendkivuli else ''}")
-            if e.tipus is Tipus.CSEND and self.zene.szol:
+            if e.tipus is Tipus.CSEND:
                 self.zene_leallit()
         elif e.tipus is Tipus.RENDKIVULI and e.rendkivuli:
-            if self.zene.szol:
-                self._auto_zene = False
-                self.zene.megallit(elhalkitas=False, gyors=True)
+            self._auto_zene = False
+            self.zene.megallit(elhalkitas=False, gyors=True)
             self.csengetes(e.rendkivuli.hang, e.leiras, tervezett=e.ido, tipus=e.tipus.name.lower())
         elif e.tipus is Tipus.ZENE_INDUL:
             self._musor_kezi = False
@@ -693,16 +700,16 @@ class Vezerlo(QObject):
             self.zene.forras_beallitas(forras)
             self.zene.indit()
         elif e.tipus is Tipus.ZENE_LEALL:
-            if self.zene.szol and self._auto_zene:
-                self.log("Szünetzene leáll")
+            if self._auto_zene:
+                if self.zene.szol:
+                    self.log("Szünetzene leáll")
                 self.zene.megallit()
             self._auto_zene = False
         elif e.tipus is Tipus.BEMONDAS and e.bemondas:
             self.bemondas(e.bemondas)
         elif e.tipus in (Tipus.JELZO, Tipus.BECSENGO):
-            if self.zene.szol:
-                self._auto_zene = False
-                self.zene.megallit(elhalkitas=False, gyors=True)
+            self._auto_zene = False
+            self.zene.megallit(elhalkitas=False, gyors=True)
             hang = self.b.hang_jelzo if e.tipus is Tipus.JELZO else self.b.hang_becsengo
             self.csengetes(hang, e.leiras, e.hangero, tervezett=e.ido, tipus=e.tipus.name.lower())
         elif e.tipus is Tipus.KICSENGO:
@@ -745,16 +752,28 @@ class Vezerlo(QObject):
         self.bemondas(Bemondas("Gyors bemondás", "00:00", tipus="szoveg", tartalom=szoveg, gong=gong))
 
     def bemondas_leallit(self) -> None:
-        self._sor = deque(f for f in self._sor if f.tipus == "hang" and f.ertek != self.b.hang_gong)
+        self._sor = deque(f for f in self._sor if f.cel != "bemondas")
         if self.bemondo.beszel:
             self.bemondo.megallit()
         elif self.csengo.szol and not self.riasztas:
             self.csengo.megallit()
 
+    def _csengo_hiba(self) -> None:
+        feladat, self._szolo = self._szolo, None
+        if feladat is None:
+            return
+        if feladat.tartalek and feladat.tartalek != feladat.ertek:
+            self._jelez("A beállított csengőhang nem játszható le, a beépített hang szól helyette.", "hiba")
+            self._sor.appendleft(replace(feladat, ertek=feladat.tartalek, tartalek=""))
+        elif feladat.tipus == "szoveg":
+            self._jelez("A felolvasott bemondás hangja nem játszható le.", "hiba")
+        else:
+            self._jelez(f"A hangfájl nem játszható le: {feladat.ertek}", "hiba")
+
     def _kovetkezo_feladat(self) -> None:
         self.proba.megallit()
         while self._sor:
-            feladat = self._sor.popleft()
+            feladat = self._szolo = self._sor.popleft()
             self.zene.halkit(True)
             if feladat.tipus == "szoveg":
                 if self.bemondo.mond(feladat.ertek):
@@ -767,6 +786,7 @@ class Vezerlo(QObject):
                 return
             if feladat.tartalek and feladat.tartalek != feladat.ertek:
                 self._jelez("A beállított csengőhang nem található, a beépített hang szól helyette.", "hiba")
+                self._szolo = replace(feladat, ertek=feladat.tartalek, tartalek="")
                 if self.csengo.lejatszas(feladat.tartalek, hangero, feladat.ismetles, cel=feladat.cel):
                     return
             self._jelez(f"A hangfájl nem található: {feladat.ertek}", "hiba")
@@ -805,10 +825,14 @@ class Vezerlo(QObject):
 
     def zene_indit(self) -> None:
         self._auto_zene = False
+        self._leallitott_szunet = None
         self.zene.indit()
 
     def zene_leallit(self) -> None:
         self._auto_zene = False
+        most = datetime.now()
+        szunet = zene_szunet(self.b, most)
+        self._leallitott_szunet = (most.date(), szunet) if szunet is not None else None
         self.zene.megallit()
 
     def keveres_allitas(self, be: bool) -> None:
@@ -843,6 +867,8 @@ class Vezerlo(QObject):
         self._nap = None
         if mezo == "ma_nincs_zene" and be and self._auto_zene:
             self.zene_leallit()
+        if mezo == "ma_nincs_zene":
+            self._leallitott_szunet = None
         self._szinkron()
         self.log(("Ma nincs csengetés" if mezo == "ma_nincs_csengetes" else "Ma nincs szünetzene")
                  + (" – bekapcsolva" if be else " – kikapcsolva"))
@@ -1133,8 +1159,7 @@ class Vezerlo(QObject):
                        csengo_hangero=hangero)
         self.b.rendkivuli.append(r)
         self.log(f"Csendes időszak kezdődik: {nev} ({r.tol}–{r.ig})")
-        if self.zene.szol:
-            self.zene_leallit()
+        self.zene_leallit()
         self.mentes()
         return r
 

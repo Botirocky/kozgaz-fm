@@ -1,4 +1,5 @@
-__lazy_modules__ = ["json", "logging", "os", "types", "typing", "dataclasses", "pathlib", "kozgaz_fm.utvonalak"]
+__lazy_modules__ = ["json", "logging", "os", "types", "typing", "dataclasses", "datetime", "pathlib",
+                    "kozgaz_fm.utvonalak"]
 
 import json
 import logging
@@ -6,6 +7,7 @@ import os
 import types
 import typing
 from dataclasses import MISSING, asdict, dataclass, field, fields
+from datetime import time
 from pathlib import Path
 
 from kozgaz_fm.utvonalak import beallitas_fajl
@@ -237,12 +239,45 @@ class Beallitasok:
         for jelolt in (ut, ut.with_suffix(".bak")):
             try:
                 adat = json.loads(jelolt.read_text(encoding="utf-8"))
-                return _regi_hangok(_zenekeres_alap(_riado_vissza(_ebbol(cls, adat), adat), adat))
+                b = _regi_hangok(_zenekeres_alap(_riado_vissza(_ebbol(cls, adat), adat), adat))
+                for hiba in idok_javit(b):
+                    naplo.warning("Hibás időpont a beállításfájlban (%s): %s", jelolt, hiba)
+                return b
             except FileNotFoundError:
                 continue
             except (json.JSONDecodeError, TypeError, ValueError) as hiba:
                 naplo.warning("Hibás beállításfájl (%s): %s", jelolt, hiba)
         return alapertelmezett()
+
+
+def _ido_jo(szoveg: str) -> bool:
+    try:
+        ora, perc = szoveg.strip().split(":")[:2]
+        time(int(ora), int(perc))
+    except ValueError:
+        return False
+    return True
+
+
+def idok_javit(b: "Beallitasok") -> list[str]:
+    hibak = []
+    for r in b.rendek:
+        rosszak = [o for o in r.orak if not (_ido_jo(o.kezdet) and _ido_jo(o.vege))]
+        hibak += [f"{r.nev}: {o.kezdet}–{o.vege}" for o in rosszak]
+        r.orak = [o for o in r.orak if o not in rosszak]
+    for bem in b.bemondasok:
+        if not _ido_jo(bem.ido):
+            hibak.append(f"{bem.nev}: {bem.ido}")
+            bem.ido, bem.aktiv = "00:00", False
+    for e in b.rendkivuli:
+        if not _ido_jo(e.tol) or (e.ig and not _ido_jo(e.ig)):
+            hibak.append(f"{e.nev}: {e.tol}–{e.ig}")
+            e.tol, e.ig, e.aktiv = "00:00", "", False
+    for mezo in ("reggeli_zene_tol", "ertesites_reggel_ido"):
+        if not _ido_jo(getattr(b, mezo)):
+            hibak.append(f"{mezo}: {getattr(b, mezo)}")
+            setattr(b, mezo, getattr(Beallitasok, mezo))
+    return hibak
 
 
 def _riado_vissza(b: "Beallitasok", adat: dict) -> "Beallitasok":

@@ -101,6 +101,7 @@ class _Vedelem:
 
 class CsengoLejatszo(QObject):
     kesz = Signal()
+    hibas = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -152,6 +153,7 @@ class CsengoLejatszo(QObject):
             return
         self.kimenet.setVolume(_hangero(hangero))
         self.lejatszo.setLoops(QMediaPlayer.Loops.Infinite if ismetles else 1)
+        self.lejatszo.setSource(QUrl())
         self.lejatszo.setSource(QUrl.fromLocalFile(str(ut)))
         self.lejatszo.play()
         self._vedelem.indit()
@@ -169,12 +171,19 @@ class CsengoLejatszo(QObject):
         self._vedelem.indit()
 
     def _statusz(self, statusz: QMediaPlayer.MediaStatus) -> None:
-        if statusz in (QMediaPlayer.MediaStatus.EndOfMedia, QMediaPlayer.MediaStatus.InvalidMedia):
+        if statusz == QMediaPlayer.MediaStatus.InvalidMedia:
+            self._hibas_vege()
+        elif statusz == QMediaPlayer.MediaStatus.EndOfMedia:
             self._vege()
 
     def _hiba(self, _hiba, szoveg: str) -> None:
         naplo.warning("Csengőhang-hiba: %s", szoveg)
-        self._vege()
+        self._hibas_vege()
+
+    def _hibas_vege(self) -> None:
+        if self._aktiv:
+            self.hibas.emit()
+            self._vege()
 
     def _vege(self) -> None:
         if self._aktiv:
@@ -274,7 +283,7 @@ class ZeneLejatszo(QObject):
         self._indit_betoltes_utan = False
         self._hibasorozat = 0
         self._letoltes_alatt: set[str] = set()
-        self._varakozo: tuple[str, int, int] | None = None
+        self._varakozo: tuple[Szam, int] | None = None
         self._generacio = 0
         self._animacio = QVariantAnimation(self)
         self._animacio.valueChanged.connect(self._fo_szint)
@@ -730,7 +739,7 @@ class ZeneLejatszo(QObject):
             else:
                 self.lejatszo.stop()
                 self._vedelem.indit()
-                self._varakozo = (szam.yt, self._generacio, self.index)
+                self._varakozo = (szam, self._generacio)
                 self._letolt(szam)
         self._elore_letolt()
 
@@ -783,6 +792,9 @@ class ZeneLejatszo(QObject):
     def _yt_mappa(self) -> Path:
         return gyorsitotar_mappa() / ("youtube" if self.gyorsitotar else "youtube-ideiglenes")
 
+    def _letoltott(self, ut: Path) -> bool:
+        return ut.parent in (gyorsitotar_mappa() / "youtube", gyorsitotar_mappa() / "youtube-ideiglenes")
+
     def _ideiglenes_takaritas(self, megtart: str) -> None:
         if self.gyorsitotar:
             return
@@ -811,11 +823,12 @@ class ZeneLejatszo(QObject):
             self._letolt(szam)
 
     def _var_ra(self, szam: Szam) -> bool:
-        if self._varakozo is None or self._varakozo[0] != szam.yt:
+        if self._varakozo is None or self._varakozo[0].yt != szam.yt:
             return False
-        _, generacio, index = self._varakozo
+        vart, generacio = self._varakozo
         self._varakozo = None
-        return generacio == self._generacio and index == self.index and self._szol
+        return (generacio == self._generacio and self._szol and self.index < len(self.szamok)
+                and self.szamok[self.index] is vart)
 
     def _letoltve(self, szam: Szam, ut: Path) -> None:
         self._letoltes_alatt.discard(szam.yt)
@@ -900,6 +913,7 @@ class ZeneLejatszo(QObject):
 
     def megallit(self, elhalkitas: bool = True, kovetkezore: bool = True, gyors: bool = False) -> None:
         self._zona_folytat = False
+        self._indit_betoltes_utan = False
         if not self._szol:
             return
         self._szol = False
@@ -1127,7 +1141,9 @@ class ZeneLejatszo(QObject):
             return
         hibas = self.szamok[self.index]
         if hibas.yt and hibas.helyi:
-            hibas.helyi.unlink(missing_ok=True)
+            if self._letoltott(hibas.helyi):
+                with contextlib.suppress(OSError):
+                    hibas.helyi.unlink()
             hibas.helyi = None
         QTimer.singleShot(800, lambda: self._szol and self._jatszd(self.index + 1))
 
